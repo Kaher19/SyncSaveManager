@@ -1,0 +1,13 @@
+<!-- Full mark, no base (≥ 48 px, Windows .ico, tray at large sizes). Geometry copied 1:1 from logo-base.svg. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <path d="M20 4 H68 L90 26 V86 Q90 96 80 96 H20 Q10 96 10 86 V14 Q10 4 20 4 Z" fill="#141A3A" stroke="#5560C9" stroke-width="2.5" stroke-linejoin="round"/>
+  <g fill="#2DD4BF" opacity="0.55">
+    <rect x="22" y="9" width="5" height="7" rx="2"/>
+    <rect x="32" y="9" width="5" height="7" rx="2"/>
+    <rect x="42" y="9" width="5" height="7" rx="2"/>
+  </g>
+  <path d="M50 51 A14 14 0 1 1 62.1 30" fill="none" stroke="#FF7A59" stroke-width="6" stroke-linecap="round"/>
+  <polygon points="67.3,27 56.9,33 65.6,36.1" fill="#FF7A59" stroke="#FF7A59" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M50 51 A14 14 0 1 1 37.9 72" fill="none" stroke="#2DD4BF" stroke-width="6" stroke-linecap="round"/>
+  <polygon points="43.1,69 32.7,75 34.4,65.9" fill="#2DD4BF" stroke="#2DD4BF" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
