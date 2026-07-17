@@ -1,0 +1,3 @@
+[submodule "syncsavemanager-wii/third_party/libgui"]
+	path = syncsavemanager-wii/third_party/libgui
+	url = https://github.com/dborth/libgui.git
