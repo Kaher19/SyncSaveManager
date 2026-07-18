@@ -1,0 +1,4 @@
+build_wii/
+*.dol
+*.elf
+*.elf.map
