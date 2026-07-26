@@ -6,6 +6,7 @@
 #include "drivers/Thread.h"
 #include "drivers/ogc/wii/WiiNetwork.h"
 #include "net/discovery.h"
+#include "nand/isfs_spike.h"
 
 static WiiPlatform platformInstance;
 Platform* platform = &platformInstance;
@@ -13,11 +14,13 @@ Platform* platform = &platformInstance;
 // Tokens from spec/design-system.md; move to the generated theme in T19.
 static const PixelColor kNavy = {0x14, 0x1A, 0x3A, 0xFF};
 static const PixelColor kTurquoise = {0x2D, 0xD4, 0xBF, 0xFF};
+static const PixelColor kIndigo = {0x55, 0x60, 0xC9, 0xFF};
+static const PixelColor kCoral = {0xFF, 0x7A, 0x59, 0xFF};
 
-static bool homePressed()
+static bool pressed(uint32_t button)
 {
 	for (InputController* c : controller)
-		if (c && (c->getPadData().buttons_d & INPUT_BTN_HOME))
+		if (c && (c->getPadData().buttons_d & button))
 			return true;
 	return false;
 }
@@ -38,8 +41,15 @@ int main(int, char**)
 	while (!platform->shouldExit())
 	{
 		platform->getInput()->update();
-		if (homePressed())
+		if (pressed(INPUT_BTN_HOME))
 			platform->triggerExit();
+		// T2 spike: button 1 probes NAND access. Indigo = write works, coral = failed. Log on SD.
+		if (pressed(INPUT_BTN_1))
+		{
+			bool sd = platform->getFileSystem()->mountStorageDevice(DEVICE_SD) == MountResult::Success;
+			platform->getVideo()->clearScreen(sd && runIsfsSpike() ? kIndigo : kCoral);
+			netShown = true; // keep the result color on screen
+		}
 		if (WiiNetwork::isUp())
 		{
 			if (!netShown)
