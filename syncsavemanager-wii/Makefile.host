@@ -1,0 +1,18 @@
+# Host (PC) tests for the platform-free code in source/sync and source/net.
+# Usage: make -f Makefile.host test
+
+CXX      ?= g++
+CXXFLAGS := -std=c++17 -O1 -g -Wall -Wextra -Isource -Itests -fsanitize=address,undefined
+BUILD    := build_host
+SYNC_SRC := source/sync/sha256.cpp source/sync/save.cpp
+
+.PHONY: test clean
+test: $(BUILD)/test_save
+	$(BUILD)/test_save ../testdata/hash-vectors
+
+$(BUILD)/test_save: tests/test_save.cpp $(SYNC_SRC) source/sync/*.h tests/check.h
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_save.cpp $(SYNC_SRC)
+
+clean:
+	rm -rf $(BUILD)

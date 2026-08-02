@@ -2,3 +2,4 @@ build_wii/
 *.dol
 *.elf
 *.elf.map
+build_host/
