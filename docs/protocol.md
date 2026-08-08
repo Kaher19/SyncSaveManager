@@ -1,0 +1,62 @@
+# SyncSaveManager wire protocol — v1
+
+Owned by `desktop-server` (spec/SPEC-desktop-server.md). Extended by sync-engine, pairing and wii-self-update; every change updates this file in the same commit. Designed so the C++ side only needs a line reader plus a byte-count reader.
+
+## Discovery (UDP 48200)
+
+| From | Datagram |
+|---|---|
+| Wii → broadcast `255.255.255.255:48200` | `SYNCSAVEMANAGER_HELLO v1\n` |
+| PC → sender's address and port | `SYNCSAVEMANAGER_HERE v1 <tcp_port> <host_name>\n` |
+
+The Wii takes the PC's IP from the reply's source address. Anything else is ignored. `<host_name>` is the rest of the line (it may contain spaces).
+
+## Session (TCP 48201)
+
+- The client sends **command lines**: ASCII, `\n`-terminated, at most 255 bytes, fields separated by one space.
+- Every command gets exactly one **status line** first: `OK …` or `ERR <code> <message>`.
+- Binary data travels only inside **file frames**:
+  ```
+  FILE <sha256> <size> <path>\n
+  <size raw bytes>
+  ```
+  `<path>` is the rest of the line and must pass the path rules of spec/SPEC-save-hash.md. The receiver checks every frame's SHA-256 and the rules before using the data.
+- `<hash>` / `<sha256>` are 64 lowercase hex characters; sizes are decimal.
+- After `ERR` the session stays open (except for code 400 framing errors, after which the server closes it).
+
+### Commands
+
+| Command | Success response |
+|---|---|
+| `LIST` | `OK <n>` then n lines `<ID4> <hash> <files> <bytes>` |
+| `MANIFEST <ID4>` | `OK <n>` then n lines `<sha256> <size> <path>` |
+| `GET <ID4>` | `OK <n> <bytes> <hash>` then n file frames |
+| `PUT <ID4> <n> <bytes> <hash>` | (client sends n file frames right after the command) then `OK <hash>` once the save is verified, backed up and replaced |
+| `BYE` | `OK`, then the server closes |
+
+`<hash>` in LIST/GET/PUT is the canonical content hash of the whole save.
+
+### Error codes
+
+| Code | Meaning |
+|---|---|
+| 400 | Malformed command or frame (session closed) |
+| 404 | No such save |
+| 409 | Busy: Dolphin is running, writes refused (retry later) |
+| 413 | Over the per-save limits (256 files / 32 MiB) |
+| 422 | Invalid path or ID, or a hash that doesn't match |
+| 500 | Internal error on the PC (nothing was changed) |
+
+## Example
+
+```
+> LIST
+< OK 1
+< RSPE 9db183e2… 1 10
+> GET RSPE
+< OK 1 10 9db183e2…
+< FILE 4f9e1c7a… 10 data.bin
+< <10 bytes>
+> BYE
+< OK
+```

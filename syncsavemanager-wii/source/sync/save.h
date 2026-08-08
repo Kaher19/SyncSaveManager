@@ -8,7 +8,7 @@
 #include <vector>
 
 constexpr int kMaxFiles = 256;
-constexpr uint64_t kMaxBytes = 16u * 1024 * 1024;
+constexpr uint64_t kMaxBytes = 32u * 1024 * 1024; // Brawl (RSBE) saves reach ~16.7 MB
 
 // 4 chars, each A-Z or 0-9.
 bool isValidId(const std::string& id);
