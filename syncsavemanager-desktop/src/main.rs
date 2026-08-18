@@ -1,4 +1,5 @@
 mod save;
+mod server;
 
 use std::net::UdpSocket;
 use std::path::PathBuf;
@@ -7,7 +8,7 @@ use std::process::ExitCode;
 /// UDP discovery port (ecosystem spec §5.1, provisional).
 const DISCOVERY_PORT: u16 = 48200;
 
-const USAGE: &str = "usage: syncsavemanager-desktop <list|listen> [--dolphin-dir DIR]";
+const USAGE: &str = "usage: syncsavemanager-desktop <list|serve|listen> [--dolphin-dir DIR]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -18,6 +19,7 @@ fn main() -> ExitCode {
         .map(PathBuf::from);
     let result = match args.first().map(String::as_str) {
         Some("list") => dolphin_dir(dolphin_override).and_then(|d| list(&d)),
+        Some("serve") => dolphin_dir(dolphin_override).and_then(serve),
         Some("listen") => listen(),
         _ => {
             eprintln!("{USAGE}");
@@ -51,6 +53,13 @@ fn list(user: &std::path::Path) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Runs the LAN server until killed.
+fn serve(dolphin: PathBuf) -> std::io::Result<()> {
+    let listener = std::net::TcpListener::bind(("0.0.0.0", server::TCP_PORT))?;
+    println!("serving {} on tcp/{}", dolphin.display(), server::TCP_PORT);
+    server::serve_on(listener, std::sync::Arc::new(server::Ctx { dolphin }))
 }
 
 /// T3 spike: print every datagram that reaches the discovery port.

@@ -21,6 +21,11 @@ pub struct Summary {
     pub bytes: u64,
 }
 
+/// SHA-256 of `data` as lowercase hex (per-file frame hash).
+pub fn sha256_hex(data: &[u8]) -> String {
+    Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect()
+}
+
 /// Canonical hash of `files` (any order); lowercase hex.
 pub fn content_hash(files: &mut [SaveFile]) -> String {
     files.sort_by(|a, b| a.path.as_bytes().cmp(b.path.as_bytes()));
