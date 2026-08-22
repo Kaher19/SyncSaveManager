@@ -1,5 +1,6 @@
 //! LAN server: TCP sessions (docs/protocol.md) and UDP discovery.
 
+pub mod discovery;
 pub mod proto;
 
 use crate::save::{dolphin, hash};
