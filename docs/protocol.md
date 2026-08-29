@@ -31,7 +31,7 @@ The Wii takes the PC's IP from the reply's source address. Anything else is igno
 | `LIST` | `OK <n>` then n lines `<ID4> <hash> <files> <bytes>` |
 | `MANIFEST <ID4>` | `OK <n>` then n lines `<sha256> <size> <path>` |
 | `GET <ID4>` | `OK <n> <bytes> <hash>` then n file frames |
-| `PUT <ID4> <n> <bytes> <hash>` | (client sends n file frames right after the command) then `OK <hash>` once the save is verified, backed up and replaced |
+| `PUT <ID4> <n> <bytes> <hash>` | (client sends n file frames right after the command) then `OK <hash>` once the save is verified, backed up and replaced. Any PUT error closes the session (the stream may be mid-frame) |
 | `BYE` | `OK`, then the server closes |
 
 `<hash>` in LIST/GET/PUT is the canonical content hash of the whole save.

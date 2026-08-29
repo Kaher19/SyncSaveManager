@@ -67,7 +67,7 @@ fn serve(dolphin: PathBuf) -> std::io::Result<()> {
         server::TCP_PORT,
         server::discovery::PORT
     );
-    server::serve_on(listener, std::sync::Arc::new(server::Ctx { dolphin }))
+    server::serve_on(listener, std::sync::Arc::new(server::Ctx::new(dolphin, save::backup::app_data_dir())))
 }
 
 /// T3 spike: print every datagram that reaches the discovery port.

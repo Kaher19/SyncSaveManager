@@ -5,3 +5,4 @@ edition = "2024"
 
 [dependencies]
 sha2 = "0.11.3"
+sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }

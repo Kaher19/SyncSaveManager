@@ -2,18 +2,27 @@
 
 pub mod discovery;
 pub mod proto;
+pub mod put;
 
 use crate::save::{dolphin, hash};
 use proto::{Command, ProtoError, err, parse_command, read_line, write_frame};
-use std::io::{self, BufReader, BufWriter, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 pub const TCP_PORT: u16 = 48201;
 
 pub struct Ctx {
     pub dolphin: PathBuf,
+    pub app_data: PathBuf,
+    pub put_lock: Mutex<()>,
+}
+
+impl Ctx {
+    pub fn new(dolphin: PathBuf, app_data: PathBuf) -> Self {
+        Ctx { dolphin, app_data, put_lock: Mutex::new(()) }
+    }
 }
 
 /// Accepts sessions forever, one thread each.
@@ -43,7 +52,7 @@ fn session(stream: TcpStream, ctx: &Ctx) -> io::Result<()> {
                 return Ok(());
             }
         };
-        let result = parse_command(&line).and_then(|cmd| run(cmd, ctx, &mut w));
+        let result = parse_command(&line).and_then(|cmd| run(cmd, ctx, &mut r, &mut w));
         match result {
             Ok(true) => {}
             Ok(false) => return w.flush(),
@@ -68,7 +77,7 @@ fn io_err(e: io::Error) -> ProtoError {
 }
 
 /// Runs one command. Ok(false) ends the session.
-fn run(cmd: Command, ctx: &Ctx, w: &mut impl Write) -> Result<bool, ProtoError> {
+fn run(cmd: Command, ctx: &Ctx, r: &mut impl BufRead, w: &mut impl Write) -> Result<bool, ProtoError> {
     match cmd {
         Command::List => {
             let lines: Vec<String> = dolphin::saves(&ctx.dolphin)
@@ -98,7 +107,14 @@ fn run(cmd: Command, ctx: &Ctx, w: &mut impl Write) -> Result<bool, ProtoError> 
                 write_frame(w, &f.path, &f.data).map_err(io_err)?;
             }
         }
-        Command::Put { .. } => return Err(err(500, "PUT not available yet")),
+        Command::Put { id, files, bytes, hash } => match put::put(ctx, r, &id, files, bytes, &hash) {
+            Ok(h) => write!(w, "OK {h}\n").map_err(io_err)?,
+            // The stream may be mid-frame, so a failed PUT always ends the session.
+            Err(e) => {
+                write_err(w, &e).map_err(io_err)?;
+                return Ok(false);
+            }
+        },
         Command::Bye => {
             write!(w, "OK\n").map_err(io_err)?;
             return Ok(false);
@@ -115,7 +131,7 @@ fn read(ctx: &Ctx, id: &str) -> Result<Vec<hash::SaveFile>, ProtoError> {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use std::io::{BufRead, Read};
+    use std::io::Read;
     use std::path::Path;
 
     /// A temp Dolphin user dir with RSPE = testdata vector "single".
@@ -131,7 +147,8 @@ pub mod tests {
     pub fn start(dolphin: PathBuf) -> TcpStream {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
-        std::thread::spawn(move || serve_on(listener, Arc::new(Ctx { dolphin })));
+        let app_data = dolphin.join("appdata");
+        std::thread::spawn(move || serve_on(listener, Arc::new(Ctx::new(dolphin, app_data))));
         TcpStream::connect(addr).unwrap()
     }
 
