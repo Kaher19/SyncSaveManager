@@ -1,0 +1,98 @@
+#include "nand/isfs.h"
+
+#include <algorithm>
+#include <gccore.h>
+#include <malloc.h>
+#include <stdio.h>
+#include <string.h>
+
+AlignedBuf::AlignedBuf(size_t n) : p((u8*)memalign(32, (n + 31) & ~31)), size(p ? n : 0) {}
+AlignedBuf::~AlignedBuf() { free(p); }
+
+bool nandInit()
+{
+	static bool done = false;
+	if (!done)
+		done = ISFS_Initialize() >= 0;
+	return done;
+}
+
+bool nandGetAttr(const std::string& path, NandAttr& a)
+{
+	return ISFS_GetAttr(path.c_str(), &a.owner, &a.group, &a.attr, &a.ownerPerm, &a.groupPerm, &a.otherPerm) >= 0;
+}
+
+bool nandSetAttr(const std::string& path, const NandAttr& a)
+{
+	return ISFS_SetAttr(path.c_str(), a.owner, a.group, a.attr, a.ownerPerm, a.groupPerm, a.otherPerm) >= 0;
+}
+
+bool nandListDir(const std::string& path, std::vector<std::string>& names)
+{
+	names.clear();
+	u32 num = 0;
+	if (ISFS_ReadDir(path.c_str(), nullptr, &num) < 0)
+		return false;
+	if (num == 0)
+		return true;
+	AlignedBuf buf(num * 13 + 32); // names are NUL-separated, max 12 chars
+	if (!buf.p || ISFS_ReadDir(path.c_str(), (char*)buf.p, &num) < 0)
+		return false;
+	const char* p = (const char*)buf.p;
+	for (u32 i = 0; i < num; i++, p += strlen(p) + 1)
+		names.push_back(p);
+	return true;
+}
+
+static bool walk(const std::string& base, const std::string& rel, std::vector<std::string>& out, int depth)
+{
+	std::vector<std::string> names;
+	if (depth > 8 || !nandListDir(rel.empty() ? base : base + "/" + rel, names))
+		return false;
+	for (const std::string& n : names)
+	{
+		std::string child = rel.empty() ? n : rel + "/" + n;
+		std::vector<std::string> probe;
+		if (nandListDir(base + "/" + child, probe)) // a directory
+		{
+			if (!walk(base, child, out, depth + 1))
+				return false;
+		}
+		else
+			out.push_back(child);
+	}
+	return true;
+}
+
+bool nandWalk(const std::string& dir, std::vector<std::string>& files)
+{
+	files.clear();
+	if (!walk(dir, "", files, 1))
+		return false;
+	std::sort(files.begin(), files.end());
+	return true;
+}
+
+bool nandCopyToSd(const std::string& nandPath, const std::string& sdPath)
+{
+	s32 fd = ISFS_Open(nandPath.c_str(), ISFS_OPEN_READ);
+	if (fd < 0)
+		return false;
+	FILE* f = fopen(sdPath.c_str(), "wb");
+	AlignedBuf buf(32 * 1024);
+	bool ok = f && buf.p;
+	while (ok)
+	{
+		s32 n = ISFS_Read(fd, buf.p, buf.size);
+		if (n <= 0)
+		{
+			ok = n == 0;
+			break;
+		}
+		ok = fwrite(buf.p, 1, (size_t)n, f) == (size_t)n;
+	}
+	ISFS_Close(fd);
+	if (f && fclose(f) != 0)
+		ok = false;
+	return ok;
+}
