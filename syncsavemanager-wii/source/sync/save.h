@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "sync/sha256.h"
+
 constexpr int kMaxFiles = 256;
 constexpr uint64_t kMaxBytes = 32u * 1024 * 1024; // Brawl (RSBE) saves reach ~16.7 MB
 
@@ -25,6 +27,20 @@ struct SaveFile
 {
 	std::string path;
 	std::vector<uint8_t> data;
+};
+
+// Streaming form of the canonical hash: call beginFile then update (the file's bytes) for
+// each file in path order, then finish. Used to hash saves without holding them in RAM.
+class ContentHasher
+{
+public:
+	ContentHasher();
+	void beginFile(const std::string& path, uint64_t size);
+	void update(const void* data, size_t n) { h.update(data, n); }
+	std::string finish(); // lowercase hex
+
+private:
+	Sha256 h;
 };
 
 // Canonical content hash, lowercase hex. Sorts `files` by path.

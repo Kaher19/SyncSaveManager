@@ -47,6 +47,8 @@ int main(int, char**)
 			bool sd = platform->getFileSystem()->mountStorageDevice(DEVICE_SD) == MountResult::Success;
 			overlayLog("NAND test: %s", !sd ? "no SD card" : runIsfsSpike() ? "write works" : "FAILED (see isfs-spike.txt)");
 		}
+		if (pressed(INPUT_BTN_2))
+			appRequestGet();
 		overlayDraw();
 		platform->getVideo()->render();
 	}

@@ -1,6 +1,8 @@
 #include "app.h"
 
+#include <atomic>
 #include <network.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <vector>
 
@@ -8,13 +10,17 @@
 #include "drivers/Platform.h"
 #include "drivers/Thread.h"
 #include "drivers/ogc/wii/WiiNetwork.h"
+#include "nand/install.h"
+#include "nand/isfs.h"
 #include "net/client.h"
 #include "net/discovery.h"
 #include "net/proto.h"
+#include "sync/save.h"
 #include "sync/state_file.h"
 
 static const char* kStatePath = "sd:/apps/syncsavemanager/state.txt";
 static Thread worker;
+static std::atomic<bool> getRequested(false);
 
 static bool stopping() { return worker.stopRequested(); }
 
@@ -115,7 +121,43 @@ static void* run(void*)
 	for (const ListEntry& e : saves)
 		overlayLog("  %s  %u files  %llu bytes", e.id.c_str(), (unsigned)e.files, (unsigned long long)e.bytes);
 	c.sendLine("BYE");
+	c.close();
+
+	// shortcut: debug trigger until the wii-ui screens (T19+) let the user pick a game.
+	std::string pick;
+	for (const ListEntry& e : saves)
+	{
+		NandAttr a;
+		if (nandInit() && nandGetAttr("/title/00010000/" + idToHex(e.id) + "/data", a))
+		{
+			pick = e.id;
+			break;
+		}
+	}
+	if (pick.empty() || !sd)
+	{
+		overlayLog(sd ? "None of these games has a save on this Wii." : "Insert an SD card to copy saves.");
+		return nullptr;
+	}
+	overlayLog("Press 2 to copy %s from the PC to this Wii (current save is backed up to SD).", pick.c_str());
+	while (!stopping())
+	{
+		if (getRequested.exchange(false))
+		{
+			overlayLog("Copying %s... do not turn off the Wii.", pick.c_str());
+			std::string e = c.open(pc, port) ? installFromPc(c, pick) : "Could not talk to the PC.";
+			c.sendLine("BYE");
+			c.close(); // after an error the stream may be mid-file
+			overlayLog("%s", e.empty() ? "Done: save copied and verified." : e.c_str());
+		}
+		usleep(50 * 1000);
+	}
 	return nullptr;
+}
+
+void appRequestGet()
+{
+	getRequested = true;
 }
 
 void appStart()

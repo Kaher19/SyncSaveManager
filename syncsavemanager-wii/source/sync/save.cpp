@@ -73,22 +73,36 @@ static void putBe(Sha256& h, uint64_t v, int bytes)
 	h.update(b, bytes);
 }
 
-std::string contentHash(std::vector<SaveFile>& files)
+ContentHasher::ContentHasher()
 {
-	std::sort(files.begin(), files.end(), [](const SaveFile& a, const SaveFile& b) { return a.path < b.path; });
-	Sha256 h;
 	h.update("SSM-HASH-1", 11); // includes the trailing NUL
-	for (const SaveFile& f : files)
-	{
-		putBe(h, f.path.size(), 4);
-		h.update(f.path.data(), f.path.size());
-		putBe(h, f.data.size(), 8);
-		h.update(f.data.data(), f.data.size());
-	}
+}
+
+void ContentHasher::beginFile(const std::string& path, uint64_t size)
+{
+	putBe(h, path.size(), 4);
+	h.update(path.data(), path.size());
+	putBe(h, size, 8);
+}
+
+std::string ContentHasher::finish()
+{
 	uint8_t out[32];
 	h.finish(out);
 	char hex[65];
 	for (int i = 0; i < 32; i++)
 		snprintf(hex + i * 2, 3, "%02x", out[i]);
 	return hex;
+}
+
+std::string contentHash(std::vector<SaveFile>& files)
+{
+	std::sort(files.begin(), files.end(), [](const SaveFile& a, const SaveFile& b) { return a.path < b.path; });
+	ContentHasher h;
+	for (const SaveFile& f : files)
+	{
+		h.beginFile(f.path, f.data.size());
+		h.update(f.data.data(), f.data.size());
+	}
+	return h.finish();
 }
