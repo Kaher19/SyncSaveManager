@@ -11,6 +11,7 @@
 #include "drivers/Thread.h"
 #include "drivers/ogc/wii/WiiNetwork.h"
 #include "nand/install.h"
+#include "nand/upload.h"
 #include "nand/isfs.h"
 #include "net/client.h"
 #include "net/discovery.h"
@@ -20,7 +21,8 @@
 
 static const char* kStatePath = "sd:/apps/syncsavemanager/state.txt";
 static Thread worker;
-static std::atomic<bool> getRequested(false);
+enum Request { kNone, kGet, kPut };
+static std::atomic<int> request(kNone);
 
 static bool stopping() { return worker.stopRequested(); }
 
@@ -140,12 +142,16 @@ static void* run(void*)
 		return nullptr;
 	}
 	overlayLog("Press 2 to copy %s from the PC to this Wii (current save is backed up to SD).", pick.c_str());
+	overlayLog("Press - to copy %s from this Wii to the PC.", pick.c_str());
 	while (!stopping())
 	{
-		if (getRequested.exchange(false))
+		int req = request.exchange(kNone);
+		if (req != kNone)
 		{
 			overlayLog("Copying %s... do not turn off the Wii.", pick.c_str());
-			std::string e = c.open(pc, port) ? installFromPc(c, pick) : "Could not talk to the PC.";
+			std::string e = !c.open(pc, port) ? "Could not talk to the PC."
+			                : req == kGet     ? installFromPc(c, pick)
+			                                  : uploadToPc(c, pick);
 			c.sendLine("BYE");
 			c.close(); // after an error the stream may be mid-file
 			overlayLog("%s", e.empty() ? "Done: save copied and verified." : e.c_str());
@@ -157,7 +163,12 @@ static void* run(void*)
 
 void appRequestGet()
 {
-	getRequested = true;
+	request = kGet;
+}
+
+void appRequestPut()
+{
+	request = kPut;
 }
 
 void appStart()

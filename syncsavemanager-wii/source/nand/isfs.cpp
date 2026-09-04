@@ -73,6 +73,19 @@ bool nandWalk(const std::string& dir, std::vector<std::string>& files)
 	return true;
 }
 
+bool nandFileSize(const std::string& path, u32& size)
+{
+	s32 fd = ISFS_Open(path.c_str(), ISFS_OPEN_READ);
+	if (fd < 0)
+		return false;
+	AlignedBuf st(sizeof(fstats));
+	bool ok = st.p && ISFS_GetFileStats(fd, (fstats*)st.p) >= 0;
+	if (ok)
+		size = ((fstats*)st.p)->file_length;
+	ISFS_Close(fd);
+	return ok;
+}
+
 bool nandCopyToSd(const std::string& nandPath, const std::string& sdPath)
 {
 	s32 fd = ISFS_Open(nandPath.c_str(), ISFS_OPEN_READ);

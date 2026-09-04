@@ -49,6 +49,8 @@ int main(int, char**)
 		}
 		if (pressed(INPUT_BTN_2))
 			appRequestGet();
+		if (pressed(INPUT_BTN_MINUS))
+			appRequestPut();
 		overlayDraw();
 		platform->getVideo()->render();
 	}

@@ -23,6 +23,9 @@ bool nandListDir(const std::string& path, std::vector<std::string>& names);
 // Every file under `dir`, as '/'-separated paths relative to it, sorted. Empty dirs are skipped.
 bool nandWalk(const std::string& dir, std::vector<std::string>& files);
 
+// Size of a NAND file.
+bool nandFileSize(const std::string& path, u32& size);
+
 // Copies a NAND file to an SD (stdio) path in chunks.
 bool nandCopyToSd(const std::string& nandPath, const std::string& sdPath);
 
