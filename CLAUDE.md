@@ -1,0 +1,50 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project status
+
+Pre-implementation. No code exists yet. The design lives in a Claude Doc (Spanish), which is the source of truth:
+https://claude.ai/artifact/MBwiAxMBGTe9Ajy4zk5n6y. A local snapshot is at `docs/ecosystem-spec.es.md`; read the doc through the Claude Docs connector when you have it, and refresh the snapshot if it has changed.
+
+In that doc, **later sections override earlier ones**: §15–18 (cloud, no-typing UX, status) replace manual IP entry (§5.1) and the 6-digit pairing code (§9); §19 (libgui) replaces the text console and libwiigui; §20 fixes the naming.
+
+## Spec-driven workflow (`/agent-skills:spec`)
+
+The doc is *context*, not the implementation spec. Turn it into specs with `/agent-skills:spec`:
+
+- It bundles several independently testable capabilities, so start with the skill's **Phase 0 capability map**: save it to `spec/capability-map.md`, one spec per module at `spec/SPEC-<module-id>.md`, then the plan at `tasks/plan.md` and the task list at `tasks/todo.md`. Get human approval at each gate.
+- The doc's milestones (§11, §18.2, §19.8) and acceptance criteria (§12, §18.1) are the starting point for module boundaries and success criteria. Carry its open questions (§13, §18.3, §19.8) into each spec's *Open Questions*. Don't silently settle them.
+- Once `SPEC.md` or `spec/` exists, write changes as delta specs (`SPEC-<change-slug>.md`) rather than overwriting.
+- Specs and code are in English unless the user says otherwise. User-facing strings go through i18n (es and en).
+
+## Architecture (planned)
+
+Two programs in one repo (expected top-level dirs `syncsavemanager-desktop/` and `syncsavemanager-wii/`):
+
+- **syncsavemanager-desktop** (Rust; suggested crates: tokio, serde, sha2, hmac, walkdir, dirs, tracing, keyring). This is the **hub and the only source of truth**: it reads Dolphin's save folder, serves UDP discovery and TCP, talks to Google Drive (OAuth desktop + PKCE, `drive.file` scope, refresh token in the OS keyring), calculates every per-game state, and makes backups.
+- **syncsavemanager-wii** (C++, devkitPPC + **libogc2**, GUI via **libgui** pinned as a git submodule at `third_party/libgui`). A thin client: it hashes its own NAND saves (via ISFS), sends the hashes, shows the state the PC returns, and runs the transfers. It never decides sync direction and never talks to the internet.
+
+Facts that cut across both sides:
+
+- **Save layout** is identical on both sides: `title/00010000/<hex of 4-char game ID>/data/` (e.g. `RSPE` → `52535045`). Region matters: RSPE ≠ RSPP. Files move decrypted, as-is. **Never use `data.bin`** (it's console-signed).
+- **No mtimes** (the Wii NAND has no useful ones). Sync decisions compare `H_wii`, `H_pc`, `H_cloud` against `H_base`, the hash of the last verified sync, using the state table in §15.6. The canonical hash is SHA-256 over the files of `data/`, sorted by path, including path, size and bytes. It must be bit-identical in Rust and C++, so it needs a shared test vector.
+- **Never auto-resolve a conflict; always back up before overwriting** (PC: timestamped copy; Wii: `apps/syncsavemanager/backups/<ID4>/<date>/` on SD). Write to a temp location and only apply after every hash verifies.
+- **Protocol** (draft): UDP `SYNCSAVEMANAGER_HELLO v1` broadcast on 48200; TCP on 48201 with ASCII one-line commands ending in `\n` plus binary payloads (`AUTH`/`AUTHOK`, `STATUS`, `LIST`, `CHECK`, `GET`, `PUT`, `MANIFEST`, `GETAPP`, `BYE`, `ERR <code> <msg>`). Keep parsing trivial on the C++ side. HMAC-SHA256 auth uses a secret from no-typing pairing (§16.3). Reject `..`, absolute paths, and anything that escapes the game's `data/`. Enforce size and file-count limits.
+- **Wii UI rules** (§19.6): no text entry ever (no GuiKeyboard); every action must also work with D-pad + focus; network, hashing and ISFS run on worker threads, and the UI reads mutex-guarded snapshots; no exit during a NAND write; all strings go through the UTF-8 string table; every state shows icon + color + text.
+
+## Visual design
+
+`spec/design-system.md` is binding for both UIs: color tokens (no hex values outside it), state icon + color + label mapping, typography, and icon variants per platform (simplified mark below 48 px; HBC `icon.png` is exactly 128×48). Source artwork lives in `assets/brand/`.
+
+## Naming and licensing constraints
+
+- The product is **SyncSaveManager**. Never use "Wii" in product, package or binary names, or the old names WiiSync / WiiSyncSaves. Component names: `syncsavemanager-desktop`, `syncsavemanager-wii`, SD folder `apps/syncsavemanager/`, Drive folder `SyncSaveManager/`, keyring service `SyncSaveManager`.
+- The Wii app will be GPL (because of libgui). Don't copy code from Savegame Manager GX (GPLv2, and possibly incompatible with libgui's GPL version); use it only as a functional reference. Don't reuse libgui's template art or music, or any Nintendo assets.
+
+## Commands (from the design; verify once the projects exist)
+
+- Wii build: `make -C syncsavemanager-wii -f Makefile.wii`, with `msgfmt` on PATH. On this machine the host tools live in `~/.local/opt/hosttools/usr/bin` (also needs `LD_LIBRARY_PATH=~/.local/opt/hosttools/usr/lib/x86_64-linux-gnu`). libgui (submodule, tag 3.01) is compiled from source: only `libgui/` and `drivers/`, never `widgets/` (they embed the template's art). Output is `boot.dol`, packaged with `meta.xml` (`<ahb_access/>` for NAND write access) and `icon.png` under `apps/syncsavemanager/`.
+- **After every successful Wii build, copy the `.dol` to `/mnt/e/Juegos/wbfs/AppsHomebrew/SyncSaveManager/syncsavemanager-wii.dol`** (create the folder if missing). This is where the user tests builds in Dolphin. Existing apps there use `<App>/<App>.dol`.
+- Wii testing: the UI can be checked by loading the `.dol` in Dolphin; ISFS, LAN and rumble need real hardware. Debug logs go over UDP to the desktop app (`-DLOGGING_ENABLED=1`).
+- Desktop: standard `cargo build` / `cargo test` / `cargo test <name>`. The first milestone tests LIST/GET against a Dolphin folder with `nc` or a script.
