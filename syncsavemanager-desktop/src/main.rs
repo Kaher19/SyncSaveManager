@@ -1,5 +1,6 @@
 mod save;
 mod server;
+mod sync;
 
 use std::net::UdpSocket;
 use std::path::PathBuf;
