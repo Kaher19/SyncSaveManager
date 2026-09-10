@@ -170,16 +170,16 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 
 ## Phase 3: sync-engine
 
-- [ ] Spec written and approved: `spec/SPEC-sync-engine.md`
+- [x] Spec written and approved: `spec/SPEC-sync-engine.md` (autonomous run; per-link bases deviation flagged for review)
 
 ### T13: State store and pure state function
 **Description:** Persist `H_base` per game in the app data dir. Implement the state table (§15.6) as a pure function `(h_wii, h_pc, h_cloud?, h_base?) → (State, Action)`, with the cloud as an optional replica.
 **Acceptance criteria:**
-- [ ] Table-driven tests cover every row of §15.6, including "no H_base" and "cloud unavailable"
-- [ ] Conflicts never produce an overwrite action
+- [x] Table-driven tests cover every row of §15.6, including "no H_base" and "cloud unavailable"
+- [x] Conflicts never produce an overwrite action
 **Verification:** DT
 **Dependencies:** T11
-**Files:** `src/sync/{mod,state,store}.rs`, `tests/state_table.rs`
+**Files:** `src/sync/{mod,state,store}.rs` (tests inline)
 **Scope:** S
 
 ### T14: STATUS, extended LIST, CHECK and the Wii state file
