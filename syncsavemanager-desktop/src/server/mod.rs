@@ -115,6 +115,17 @@ fn run(cmd: Command, ctx: &Ctx, r: &mut impl BufRead, w: &mut impl Write) -> Res
                 return Ok(false);
             }
         },
+        Command::Status => {
+            let l = crate::sync::check::status_line(&ctx.app_data).map_err(io_err)?;
+            write!(w, "{l}\n").map_err(io_err)?;
+        }
+        Command::Check { id, wii, base_wii } => {
+            // put_lock also serializes state.txt updates
+            let _guard = ctx.put_lock.lock().unwrap_or_else(|e| e.into_inner());
+            let l = crate::sync::check::check_line(&ctx.dolphin, &ctx.app_data, &id, wii.as_deref(), base_wii.as_deref())
+                .map_err(io_err)?;
+            write!(w, "{l}\n").map_err(io_err)?;
+        }
         Command::Bye => {
             write!(w, "OK\n").map_err(io_err)?;
             return Ok(false);
@@ -175,6 +186,13 @@ pub mod tests {
 
         w.write_all(b"GET RMCE\n").unwrap();
         assert!(line(&mut r).starts_with("ERR 404 "));
+
+        w.write_all(format!("CHECK RSPE {want} -\n").as_bytes()).unwrap();
+        assert_eq!(line(&mut r), format!("OK no_cloud none {want}"));
+        w.write_all(b"CHECK RMCE - -\n").unwrap();
+        assert_eq!(line(&mut r), "OK no_cloud none -");
+        w.write_all(b"STATUS\n").unwrap();
+        assert_eq!(line(&mut r), "OK automatic disabled -");
 
         w.write_all(b"BYE\n").unwrap();
         assert_eq!(line(&mut r), "OK");

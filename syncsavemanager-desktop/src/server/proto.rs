@@ -23,10 +23,21 @@ pub enum Command {
     Get(String),
     Put { id: String, files: usize, bytes: u64, hash: String },
     Bye,
+    Status,
+    Check { id: String, wii: Option<String>, base_wii: Option<String> },
 }
 
 fn is_hash(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// A hash or `-` (absent).
+fn opt_hash(s: &str) -> Result<Option<String>, ProtoError> {
+    match s {
+        "-" => Ok(None),
+        h if is_hash(h) => Ok(Some(h.to_string())),
+        _ => Err(err(400, "malformed hash")),
+    }
 }
 
 fn id_arg(s: &str) -> Result<String, ProtoError> {
@@ -38,6 +49,10 @@ pub fn parse_command(line: &str) -> Result<Command, ProtoError> {
     match parts.as_slice() {
         ["LIST"] => Ok(Command::List),
         ["BYE"] => Ok(Command::Bye),
+        ["STATUS"] => Ok(Command::Status),
+        ["CHECK", id, wii, base] => {
+            Ok(Command::Check { id: id_arg(id)?, wii: opt_hash(wii)?, base_wii: opt_hash(base)? })
+        }
         ["MANIFEST", id] => Ok(Command::Manifest(id_arg(id)?)),
         ["GET", id] => Ok(Command::Get(id_arg(id)?)),
         ["PUT", id, n, bytes, hash] => {
@@ -113,6 +128,11 @@ mod tests {
             parse_command(&format!("PUT RSPE 2 10 {h}")),
             Ok(Command::Put { id: "RSPE".into(), files: 2, bytes: 10, hash: h.clone() })
         );
+        assert_eq!(
+            parse_command(&format!("CHECK RSPE {h} -")),
+            Ok(Command::Check { id: "RSPE".into(), wii: Some(h.clone()), base_wii: None })
+        );
+        assert_eq!(parse_command("CHECK RSPE xyz -").unwrap_err().code, 400);
         assert_eq!(parse_command("GET ../x").unwrap_err().code, 422);
         assert_eq!(parse_command("get RSPE").unwrap_err().code, 400);
         assert_eq!(parse_command(&format!("PUT RSPE 999 10 {h}")).unwrap_err().code, 413);
