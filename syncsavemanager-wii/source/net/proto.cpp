@@ -1,5 +1,6 @@
 #include "net/proto.h"
 
+#include <initializer_list>
 #include <stdlib.h>
 
 #include "sync/save.h"
@@ -112,6 +113,36 @@ bool parseFrameHeader(const std::string& line, FrameHeader& out)
 		return false;
 	out.path = line.substr(p + 1);
 	return isValidRelPath(out.path);
+}
+
+static bool oneOf(const std::string& s, std::initializer_list<const char*> options)
+{
+	for (const char* o : options)
+		if (s == o)
+			return true;
+	return false;
+}
+
+bool parseCheckReply(const std::string& rest, CheckReply& out)
+{
+	size_t p = 0;
+	out.state = token(rest, p);
+	out.action = token(rest, p);
+	std::string base = token(rest, p);
+	out.newBase = base == "-" ? "" : base;
+	return !rest.empty() && p == rest.size() && rest.back() != ' ' &&
+	       oneOf(out.state, {"up_to_date", "no_cloud", "unverified", "pending_upload", "pending_download", "conflict"}) &&
+	       oneOf(out.action, {"none", "get", "put", "ask", "wait"}) && (base == "-" || isHash(base));
+}
+
+bool parseStatusReply(const std::string& rest, StatusReply& out)
+{
+	size_t p = 0;
+	out.mode = token(rest, p);
+	out.cloud = token(rest, p);
+	out.lastSync = token(rest, p);
+	return !rest.empty() && p == rest.size() && rest.back() != ' ' && oneOf(out.mode, {"automatic", "ask", "backup_only"}) &&
+	       oneOf(out.cloud, {"active", "disabled", "no_session", "offline", "error"}) && !out.lastSync.empty();
 }
 
 bool parseHere(const std::string& datagram, int& tcpPort, std::string& host)

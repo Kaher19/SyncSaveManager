@@ -60,6 +60,24 @@ static void testHere()
 	CHECK(!parseHere("SYNCSAVEMANAGER_HERE v1 99999 x\n", port, host));
 }
 
+static void testCheckStatus()
+{
+	CheckReply c;
+	StatusReply st0;
+	CHECK(parseCheckReply("no_cloud none " + H, c) && c.state == "no_cloud" && c.action == "none" && c.newBase == H);
+	CHECK(parseCheckReply("conflict ask -", c) && c.newBase.empty());
+	CHECK(!parseCheckReply("conflict overwrite -", c));
+	CHECK(!parseCheckReply("happy none -", c));
+	CHECK(!parseCheckReply("", c));
+	CHECK(!parseStatusReply("", st0));
+	CHECK(!parseCheckReply("no_cloud none", c));
+	CHECK(!parseCheckReply("no_cloud none - x", c));
+	StatusReply st;
+	CHECK(parseStatusReply("automatic disabled -", st) && st.mode == "automatic" && st.cloud == "disabled");
+	CHECK(!parseStatusReply("sometimes disabled -", st));
+	CHECK(!parseStatusReply("automatic disabled", st));
+}
+
 static void testState()
 {
 	StateMap m = parseState("last_ip=192.168.1.20\r\nbroken line\n=novalue\nbase.RSPE=" + H + "\n");
@@ -77,6 +95,7 @@ int main()
 	testSaveHeader();
 	testFrame();
 	testHere();
+	testCheckStatus();
 	testState();
 	return checkReport("test_proto");
 }

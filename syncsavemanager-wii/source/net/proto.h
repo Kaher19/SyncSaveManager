@@ -34,6 +34,22 @@ struct FrameHeader
 };
 bool parseFrameHeader(const std::string& line, FrameHeader& out);
 
+// CHECK reply (rest of the OK line): "<state> <action> <new_base_wii|->".
+// state: up_to_date|no_cloud|unverified|pending_upload|pending_download|conflict
+// action: none|get|put|ask|wait. newBase is empty for "-".
+struct CheckReply
+{
+	std::string state, action, newBase;
+};
+bool parseCheckReply(const std::string& rest, CheckReply& out);
+
+// STATUS reply (rest of the OK line): "<mode> <cloud_state> <last_cloud_sync|->".
+struct StatusReply
+{
+	std::string mode, cloud, lastSync;
+};
+bool parseStatusReply(const std::string& rest, StatusReply& out);
+
 // Discovery reply: "SYNCSAVEMANAGER_HERE v1 <tcp_port> <host>\n".
 bool parseHere(const std::string& datagram, int& tcpPort, std::string& host);
 
