@@ -185,12 +185,12 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 ### T14: STATUS, extended LIST, CHECK and the Wii state file
 **Description:** Add the protocol commands from §17.3. The Wii keeps `H_base` per game in `state.txt`, sends `CHECK <ID4> <hash_wii> <hash_base_wii>` and gets back `OK <state> <action>`.
 **Acceptance criteria:**
-- [ ] CHECK returns the state from the T13 function (covered by T13's tests; no extra integration test)
-- [ ] WT covers parsing the replies and the `state.txt` format
-- [ ] `docs/protocol.md` is updated
+- [x] CHECK returns the state from the T13 function (covered by T13's tests; no extra integration test)
+- [x] WT covers parsing the replies and the `state.txt` format
+- [x] `docs/protocol.md` is updated
 **Verification:** WT
 **Dependencies:** T13, T9
-**Files:** `src/server/proto.rs`, `src/sync/check.rs`, `source/sync/state_file.cpp`, `source/net/proto.cpp`, `docs/protocol.md`
+**Files:** `src/server/{proto,mod}.rs`, `src/sync/check.rs`, `source/net/proto.{h,cpp}`, `tests/test_proto.cpp`, `docs/protocol.md` (extended LIST deferred to cloud-drive, see SPEC-sync-engine)
 **Scope:** M
 
 ### T15: Wii sync run
