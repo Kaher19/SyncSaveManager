@@ -196,12 +196,13 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 ### T15: Wii sync run
 **Description:** For every game: CHECK, run the safe actions the current mode allows (Automatic / Always ask / Backup only; §16.7), and update H_base on both sides only after verification. Produce the summary counts (§16.5). Conflicts stay pending.
 **Acceptance criteria:**
-- [ ] With one changed game per side, one run makes all games "up to date" and H_base matches on both sides
-- [ ] "Backup only" never writes to the NAND or to Dolphin
-- [ ] The summary line counts are correct
+- [ ] With one changed game per side, one run makes all games "up to date" and H_base matches on both sides — code done; 🎮 pending (Checkpoint 3)
+- [x] "Backup only" never writes to the NAND or to Dolphin (the PC answers `none`; desktop test `actions_for_the_wii`)
+- [x] The summary line counts are correct
 **Verification:** WT (planner logic only); 🎮 at Checkpoint 3.
 **Dependencies:** T14, T10, T12
-**Files:** `source/sync/runner.{h,cpp}`, `tests/test_runner.cpp`
+**Files:** `source/sync/runner.{h,cpp}`, `tests/test_runner.cpp`, `source/nand/scan.{h,cpp}`, `source/app.cpp`
+**Shortcuts:** "ask" mode and conflicts are left pending until the wii-ui screens (T19+); games with an empty `data/` on the Wii are skipped.
 **Scope:** M
 
 ---
