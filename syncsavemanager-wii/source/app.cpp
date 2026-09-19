@@ -13,16 +13,17 @@
 #include "nand/install.h"
 #include "nand/upload.h"
 #include "nand/isfs.h"
+#include "nand/scan.h"
 #include "net/client.h"
 #include "net/discovery.h"
 #include "net/proto.h"
+#include "sync/runner.h"
 #include "sync/save.h"
 #include "sync/state_file.h"
 
 static const char* kStatePath = "sd:/apps/syncsavemanager/state.txt";
 static Thread worker;
-enum Request { kNone, kGet, kPut };
-static std::atomic<int> request(kNone);
+static std::atomic<bool> syncRequested(false);
 
 static bool stopping() { return worker.stopRequested(); }
 
@@ -51,22 +52,101 @@ static void saveState(const StateMap& s)
 	fclose(f);
 }
 
-// LIST over an open session. Returns false on a protocol or connection error.
-static bool listPc(Connection& c, std::vector<ListEntry>& out)
+// Disc games with a non-empty save on this Wii.
+// shortcut: empty data/ dirs are skipped, so a game never saved on the Wii can't receive one yet.
+static std::vector<std::string> nandGames()
+{
+	std::vector<std::string> names, out, files;
+	if (!nandInit() || !nandListDir("/title/00010000", names))
+		return out;
+	for (const std::string& n : names)
+	{
+		std::string id = hexToId(n);
+		if (!id.empty() && nandWalk("/title/00010000/" + n + "/data", files) && !files.empty())
+			out.push_back(id);
+	}
+	return out;
+}
+
+static bool ask(Connection& c, const std::string& cmd, std::string& rest)
 {
 	std::string line;
-	Reply st;
-	if (!c.sendLine("LIST") || !c.readLine(line) || !parseReply(line, st) || !st.ok)
+	Reply rep;
+	if (!c.sendLine(cmd) || !c.readLine(line) || !parseReply(line, rep) || !rep.ok)
 		return false;
-	int n = atoi(st.rest.c_str());
-	for (int i = 0; i < n; i++)
+	rest = rep.rest;
+	return true;
+}
+
+static bool check(Connection& c, const std::string& id, const std::string& hash, StateMap& state, CheckReply& r)
+{
+	auto it = state.find("base." + id);
+	std::string base = it == state.end() || it->second.empty() ? "-" : it->second;
+	std::string rest;
+	if (!ask(c, "CHECK " + id + " " + hash + " " + base, rest) || !parseCheckReply(rest, r))
+		return false;
+	if (!r.newBase.empty() && r.newBase != base)
 	{
-		ListEntry e;
-		if (!c.readLine(line) || !parseListEntry(line, e))
-			return false;
-		out.push_back(e);
+		state["base." + id] = r.newBase;
+		saveState(state);
 	}
 	return true;
+}
+
+// One sync run over every NAND game (spec/SPEC-sync-engine.md, "Wii sync run").
+static void syncRun(u32 pc, int port, StateMap& state)
+{
+	Connection c;
+	std::string rest;
+	StatusReply st;
+	if (!c.open(pc, port) || !ask(c, "STATUS", rest) || !parseStatusReply(rest, st))
+	{
+		overlayLog("Could not talk to the PC.");
+		return;
+	}
+	std::vector<std::string> games = nandGames();
+	overlayLog("Checking %d games (mode: %s)...", (int)games.size(), st.mode.c_str());
+	Summary sum;
+	for (const std::string& id : games)
+	{
+		if (stopping())
+			break;
+		std::vector<LocalFile> files;
+		std::string hash;
+		std::string e = scanNandSave(id, files, hash);
+		CheckReply r;
+		if (e.empty() && !check(c, id, hash, state, r))
+			e = "Could not check this game with the PC.";
+		Step pending, step = e.empty() ? planStep(r, st.mode, pending) : Step::None;
+		if (step == Step::Get || step == Step::Put)
+		{
+			overlayLog("%s: copying %s... do not turn off the Wii.", id.c_str(), step == Step::Get ? "from the PC" : "to the PC");
+			e = step == Step::Get ? installFromPc(c, id) : uploadToPc(c, id);
+			if (e.empty() && step == Step::Get)
+				e = scanNandSave(id, files, hash);
+			if (e.empty() && !check(c, id, hash, state, r))
+				e = "Copied, but could not confirm with the PC.";
+		}
+		if (!e.empty())
+		{
+			overlayLog("%s: %s", id.c_str(), e.c_str());
+			sum.errors++;
+			c.open(pc, port); // the stream may be mid-file after an error
+			continue;
+		}
+		switch (step)
+		{
+		case Step::Get: sum.downloaded++; break;
+		case Step::Put: sum.uploaded++; break;
+		case Step::Conflict: sum.conflicts++; overlayLog("%s: conflict, choose a version (coming soon).", id.c_str()); break;
+		// shortcut: no confirm screen until wii-ui (T19+); "ask" mode leaves copies pending.
+		case Step::Confirm:
+		case Step::Wait: sum.pending++; break;
+		case Step::None: sum.upToDate++; break;
+		}
+	}
+	c.sendLine("BYE");
+	overlayLog("%s", sum.line().c_str());
 }
 
 static void* run(void*)
@@ -112,63 +192,25 @@ static void* run(void*)
 		saveState(state);
 	}
 
-	Connection c;
-	std::vector<ListEntry> saves;
-	if (!c.open(pc, port) || !listPc(c, saves))
+	if (!sd)
 	{
-		overlayLog("Could not talk to the PC.");
+		overlayLog("Insert an SD card: it holds backups and the sync state.");
 		return nullptr;
 	}
-	overlayLog("PC has %d saves:", (int)saves.size());
-	for (const ListEntry& e : saves)
-		overlayLog("  %s  %u files  %llu bytes", e.id.c_str(), (unsigned)e.files, (unsigned long long)e.bytes);
-	c.sendLine("BYE");
-	c.close();
-
-	// shortcut: debug trigger until the wii-ui screens (T19+) let the user pick a game.
-	std::string pick;
-	for (const ListEntry& e : saves)
-	{
-		NandAttr a;
-		if (nandInit() && nandGetAttr("/title/00010000/" + idToHex(e.id) + "/data", a))
-		{
-			pick = e.id;
-			break;
-		}
-	}
-	if (pick.empty() || !sd)
-	{
-		overlayLog(sd ? "None of these games has a save on this Wii." : "Insert an SD card to copy saves.");
-		return nullptr;
-	}
-	overlayLog("Press 2 to copy %s from the PC to this Wii (current save is backed up to SD).", pick.c_str());
-	overlayLog("Press - to copy %s from this Wii to the PC.", pick.c_str());
+	syncRun(pc, port, state);
+	overlayLog("Press A to sync again.");
 	while (!stopping())
 	{
-		int req = request.exchange(kNone);
-		if (req != kNone)
-		{
-			overlayLog("Copying %s... do not turn off the Wii.", pick.c_str());
-			std::string e = !c.open(pc, port) ? "Could not talk to the PC."
-			                : req == kGet     ? installFromPc(c, pick)
-			                                  : uploadToPc(c, pick);
-			c.sendLine("BYE");
-			c.close(); // after an error the stream may be mid-file
-			overlayLog("%s", e.empty() ? "Done: save copied and verified." : e.c_str());
-		}
+		if (syncRequested.exchange(false))
+			syncRun(pc, port, state);
 		usleep(50 * 1000);
 	}
 	return nullptr;
 }
 
-void appRequestGet()
+void appRequestSync()
 {
-	request = kGet;
-}
-
-void appRequestPut()
-{
-	request = kPut;
+	syncRequested = true;
 }
 
 void appStart()
