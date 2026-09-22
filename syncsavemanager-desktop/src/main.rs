@@ -1,3 +1,4 @@
+mod pair;
 mod save;
 mod server;
 mod sync;
@@ -68,7 +69,48 @@ fn serve(dolphin: PathBuf) -> std::io::Result<()> {
         server::TCP_PORT,
         server::discovery::PORT
     );
-    server::serve_on(listener, std::sync::Arc::new(server::Ctx::new(dolphin, save::backup::app_data_dir())))
+    let ctx = std::sync::Arc::new(server::Ctx::new(dolphin, save::backup::app_data_dir(), true));
+    let c = ctx.clone();
+    std::thread::spawn(move || {
+        if let Err(e) = server::serve_on(listener, c) {
+            eprintln!("server stopped: {e}");
+            std::process::exit(1);
+        }
+    });
+    println!("commands: pair | approve | reject | consoles | revoke <console_id> | quit");
+    for line in std::io::stdin().lines() {
+        let line = line?;
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let app_data = &ctx.app_data;
+        match words.as_slice() {
+            ["pair"] => {
+                ctx.pairing().open();
+                println!("Pairing open for {} s: choose \"Pair\" on the Wii.", pair::WINDOW.as_secs());
+            }
+            [w @ ("approve" | "reject")] => match ctx.pairing().decide(*w == "approve") {
+                Some(a) => {
+                    let name = pair::console_name(&a.console_id);
+                    pair::store::save(app_data, ctx.use_keyring, &a.console_id, &name, &a.secret)?;
+                    println!("{name} paired.");
+                }
+                None if *w == "reject" => println!("Rejected."),
+                None => println!("No pairing request is waiting (or the window closed)."),
+            },
+            ["consoles"] => {
+                for (id, name) in pair::store::consoles(app_data)? {
+                    println!("{id}  {name}");
+                }
+            }
+            ["revoke", id] => {
+                let known = pair::store::revoke(app_data, ctx.use_keyring, id)?;
+                println!("{}", if known { "Revoked." } else { "No such console." });
+            }
+            ["quit"] => return Ok(()),
+            [] => {}
+            _ => println!("commands: pair | approve | reject | consoles | revoke <console_id> | quit"),
+        }
+    }
+    Ok(())
 }
 
 /// T3 spike: print every datagram that reaches the discovery port.

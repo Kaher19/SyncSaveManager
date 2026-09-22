@@ -34,6 +34,9 @@ The Wii takes the PC's IP from the reply's source address. Anything else is igno
 | `PUT <ID4> <n> <bytes> <hash>` | (client sends n file frames right after the command) then `OK <hash>` once the save is verified, backed up and replaced. Any PUT error closes the session (the stream may be mid-frame) |
 | `STATUS` | `OK <mode> <cloud_state> <last_cloud_sync\|->`; mode `automatic\|ask\|backup_only`, cloud `active\|disabled\|no_session\|offline\|error` |
 | `CHECK <ID4> <hash_wii\|-> <base_wii\|->` | `OK <state> <action> <new_base_wii\|->` (spec/SPEC-sync-engine.md). state `up_to_date\|no_cloud\|unverified\|pending_upload\|pending_download\|conflict`; action `none\|get\|put\|ask\|wait`. The Wii stores `new_base_wii` when it isn't `-` |
+| `PAIR1 <console_id> <commit>` | `OK <pk_pc>` while the PC's pairing window is open, else `ERR 403` (spec/SPEC-pairing.md) |
+| `PAIR2 <pk_wii>` | `OK` once the commitment checks out (`ERR 422` otherwise); both sides now show the comparison code |
+| `PAIRWAIT` | `OK pending` \| `OK approved`; `ERR 403` if rejected or the window closed |
 | `BYE` | `OK`, then the server closes |
 
 `<hash>` in LIST/GET/PUT is the canonical content hash of the whole save.

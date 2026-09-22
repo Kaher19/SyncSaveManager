@@ -17,12 +17,25 @@ pub struct Ctx {
     pub dolphin: PathBuf,
     pub app_data: PathBuf,
     pub put_lock: Mutex<()>,
+    pub pairing: Mutex<crate::pair::Pairing>,
+    /// False in tests: secrets go to the app data file store only.
+    pub use_keyring: bool,
 }
 
 impl Ctx {
-    pub fn new(dolphin: PathBuf, app_data: PathBuf) -> Self {
-        Ctx { dolphin, app_data, put_lock: Mutex::new(()) }
+    pub fn new(dolphin: PathBuf, app_data: PathBuf, use_keyring: bool) -> Self {
+        Ctx { dolphin, app_data, put_lock: Mutex::new(()), pairing: Mutex::default(), use_keyring }
     }
+
+    pub fn pairing(&self) -> std::sync::MutexGuard<'_, crate::pair::Pairing> {
+        self.pairing.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// Per-connection state.
+#[derive(Default)]
+struct Session {
+    pair_id: Option<String>,
 }
 
 /// Accepts sessions forever, one thread each.
@@ -43,6 +56,7 @@ pub fn serve_on(listener: TcpListener, ctx: Arc<Ctx>) -> io::Result<()> {
 fn session(stream: TcpStream, ctx: &Ctx) -> io::Result<()> {
     let mut r = BufReader::new(stream.try_clone()?);
     let mut w = BufWriter::new(stream);
+    let mut sess = Session::default();
     loop {
         let line = match read_line(&mut r) {
             Ok(Some(l)) => l,
@@ -52,7 +66,7 @@ fn session(stream: TcpStream, ctx: &Ctx) -> io::Result<()> {
                 return Ok(());
             }
         };
-        let result = parse_command(&line).and_then(|cmd| run(cmd, ctx, &mut r, &mut w));
+        let result = parse_command(&line).and_then(|cmd| run(cmd, ctx, &mut sess, &mut r, &mut w));
         match result {
             Ok(true) => {}
             Ok(false) => return w.flush(),
@@ -77,7 +91,7 @@ fn io_err(e: io::Error) -> ProtoError {
 }
 
 /// Runs one command. Ok(false) ends the session.
-fn run(cmd: Command, ctx: &Ctx, r: &mut impl BufRead, w: &mut impl Write) -> Result<bool, ProtoError> {
+fn run(cmd: Command, ctx: &Ctx, sess: &mut Session, r: &mut impl BufRead, w: &mut impl Write) -> Result<bool, ProtoError> {
     match cmd {
         Command::List => {
             let lines: Vec<String> = dolphin::saves(&ctx.dolphin)
@@ -126,6 +140,22 @@ fn run(cmd: Command, ctx: &Ctx, r: &mut impl BufRead, w: &mut impl Write) -> Res
                 .map_err(io_err)?;
             write!(w, "{l}\n").map_err(io_err)?;
         }
+        Command::Pair1 { console_id, commit } => {
+            let pk = ctx.pairing().pair1(&console_id, commit)?;
+            sess.pair_id = Some(console_id);
+            write!(w, "OK {}\n", crate::pair::exchange::hex(&pk)).map_err(io_err)?;
+        }
+        Command::Pair2 { pk_wii } => {
+            let id = sess.pair_id.clone().ok_or_else(|| err(403, "send PAIR1 first"))?;
+            let code = ctx.pairing().pair2(&id, pk_wii)?;
+            println!("Pairing request from {}: code {code}. Type 'approve' if the Wii shows the same code, or 'reject'.", crate::pair::console_name(&id));
+            write!(w, "OK\n").map_err(io_err)?;
+        }
+        Command::PairWait => {
+            let id = sess.pair_id.clone().ok_or_else(|| err(403, "send PAIR1 first"))?;
+            let answer = ctx.pairing().wait(&id)?;
+            write!(w, "OK {answer}\n").map_err(io_err)?;
+        }
         Command::Bye => {
             write!(w, "OK\n").map_err(io_err)?;
             return Ok(false);
@@ -155,12 +185,14 @@ pub mod tests {
         root
     }
 
-    pub fn start(dolphin: PathBuf) -> TcpStream {
+    pub fn start(dolphin: PathBuf) -> (TcpStream, Arc<Ctx>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
         let app_data = dolphin.join("appdata");
-        std::thread::spawn(move || serve_on(listener, Arc::new(Ctx::new(dolphin, app_data))));
-        TcpStream::connect(addr).unwrap()
+        let ctx = Arc::new(Ctx::new(dolphin, app_data, false));
+        let c = ctx.clone();
+        std::thread::spawn(move || serve_on(listener, c));
+        (TcpStream::connect(addr).unwrap(), ctx)
     }
 
     pub fn line(r: &mut impl BufRead) -> String {
@@ -170,7 +202,7 @@ pub mod tests {
     #[test]
     fn list_and_get_round_trip() {
         let root = fixture_dolphin("srv");
-        let s = start(root.clone());
+        let (s, _) = start(root.clone());
         let mut r = BufReader::new(s.try_clone().unwrap());
         let mut w = s;
         let want = "9db183e2b3f2616170d903a13c2699fc5e73c104717fa073f7838ed96d7a0d95";

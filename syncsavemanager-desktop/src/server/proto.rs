@@ -25,6 +25,22 @@ pub enum Command {
     Bye,
     Status,
     Check { id: String, wii: Option<String>, base_wii: Option<String> },
+    Pair1 { console_id: String, commit: [u8; 32] },
+    Pair2 { pk_wii: [u8; 32] },
+    PairWait,
+}
+
+/// 12 lowercase hex digits (the Wii's MAC).
+pub fn is_console_id(s: &str) -> bool {
+    s.len() == 12 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+fn key_arg(s: &str) -> Result<[u8; 32], ProtoError> {
+    crate::pair::exchange::unhex::<32>(s).ok_or_else(|| err(400, "malformed key"))
+}
+
+fn console_arg(s: &str) -> Result<String, ProtoError> {
+    if is_console_id(s) { Ok(s.to_string()) } else { Err(err(400, "malformed console id")) }
 }
 
 fn is_hash(s: &str) -> bool {
@@ -50,6 +66,9 @@ pub fn parse_command(line: &str) -> Result<Command, ProtoError> {
         ["LIST"] => Ok(Command::List),
         ["BYE"] => Ok(Command::Bye),
         ["STATUS"] => Ok(Command::Status),
+        ["PAIR1", id, commit] => Ok(Command::Pair1 { console_id: console_arg(id)?, commit: key_arg(commit)? }),
+        ["PAIR2", pk] => Ok(Command::Pair2 { pk_wii: key_arg(pk)? }),
+        ["PAIRWAIT"] => Ok(Command::PairWait),
         ["CHECK", id, wii, base] => {
             Ok(Command::Check { id: id_arg(id)?, wii: opt_hash(wii)?, base_wii: opt_hash(base)? })
         }

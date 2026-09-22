@@ -99,7 +99,7 @@ mod tests {
             new.iter().map(|(p, d)| hash::SaveFile { path: p.to_string(), data: d.to_vec() }).collect();
         let h = hash::content_hash(&mut sf);
 
-        let s = start(root.clone());
+        let (s, _) = start(root.clone());
         let mut r = BufReader::new(s.try_clone().unwrap());
         let mut w = s;
         // Bad hash: rejected, save untouched.
@@ -108,7 +108,7 @@ mod tests {
         let data = crate::save::dolphin::find(&root, "RSPE").unwrap().data_dir;
         assert_eq!(std::fs::read(data.join("data.bin")).unwrap(), b"hello wii\n");
 
-        let s = crate::server::tests::start(root.clone());
+        let (s, _) = crate::server::tests::start(root.clone());
         let mut r = BufReader::new(s.try_clone().unwrap());
         let mut w = s;
         w.write_all(&put_line(new, &h)).unwrap();
