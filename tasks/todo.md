@@ -209,17 +209,17 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 
 ## Phase 4: pairing
 
-- [ ] Spec written and approved: `spec/SPEC-pairing.md`
+- [x] Spec written and approved: `spec/SPEC-pairing.md` (autonomous run; commit-reveal, mutual auth and Wii entropy flagged for review)
 
 ### T16: Desktop pairing
 **Description:** A `pair` command opens a 2-minute window. During it, run an X25519 key exchange, derive a short comparison code from the transcript, and on `approve` store the shared secret in the OS keyring (service `SyncSaveManager`). Add `consoles list` / `consoles revoke`.
 **Acceptance criteria:**
-- [ ] Pairing is accepted only inside the window
-- [ ] Unit test: both sides derive the same comparison code from the same exchange
-- [ ] A revoked console can no longer authenticate
+- [x] Pairing is accepted only inside the window
+- [x] Unit test: both sides derive the same comparison code from the same exchange (plus the shared vector `testdata/pair-vectors.txt`)
+- [x] A revoked console can no longer authenticate (revoke removes the secret, store test; AUTH in T17 reads it)
 **Verification:** DT
 **Dependencies:** T8
-**Files:** `src/pair/{mod,exchange,store}.rs`, `docs/protocol.md`
+**Files:** `src/pair/{mod,exchange,store}.rs`, `src/server/{mod,proto}.rs`, `src/main.rs` (`serve` console: pair/approve/reject/consoles/revoke), `docs/protocol.md`, `testdata/pair-vectors.txt`
 **Scope:** M
 
 ### T17: Wii pairing and mandatory AUTH
