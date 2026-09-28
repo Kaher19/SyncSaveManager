@@ -7,6 +7,7 @@
 #include "libgui/GuiTextRenderer.h"
 #include "font_ttf.h"
 #include "app.h"
+#include "net/entropy.h"
 #include "debug/overlay.h"
 #include "nand/isfs_spike.h"
 
@@ -49,6 +50,9 @@ int main(int, char**)
 		}
 		if (pressed(INPUT_BTN_A))
 			appRequestSync();
+		if (pressed(INPUT_BTN_2))
+			appRequestPair();
+		entropyStir(); // frame timing and button presses feed the pool
 		overlayDraw();
 		platform->getVideo()->render();
 	}

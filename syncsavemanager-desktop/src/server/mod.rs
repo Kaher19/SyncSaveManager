@@ -36,6 +36,9 @@ impl Ctx {
 #[derive(Default)]
 struct Session {
     pair_id: Option<String>,
+    authed: bool,
+    /// Between AUTH and AUTHOK: (console_id, secret, nonce_wii, nonce_pc).
+    challenge: Option<(String, crate::pair::exchange::Key, [u8; 16], [u8; 16])>,
 }
 
 /// Accepts sessions forever, one thread each.
@@ -92,7 +95,28 @@ fn io_err(e: io::Error) -> ProtoError {
 
 /// Runs one command. Ok(false) ends the session.
 fn run(cmd: Command, ctx: &Ctx, sess: &mut Session, r: &mut impl BufRead, w: &mut impl Write) -> Result<bool, ProtoError> {
+    if !sess.authed && !cmd.is_pre_auth() {
+        return Err(err(401, "authenticate first (AUTH)"));
+    }
     match cmd {
+        Command::Auth { console_id, nonce_wii } => {
+            use crate::pair::exchange;
+            let secret = crate::pair::store::load(&ctx.app_data, ctx.use_keyring, &console_id)
+                .ok_or_else(|| err(401, "unknown console: pair it first"))?;
+            let nonce_pc = exchange::random::<16>();
+            let proof = exchange::proof_pc(&secret, &console_id, &nonce_wii, &nonce_pc);
+            sess.challenge = Some((console_id, secret, nonce_wii, nonce_pc));
+            write!(w, "OK {} {}\n", exchange::hex(&nonce_pc), exchange::hex(&proof)).map_err(io_err)?;
+        }
+        Command::AuthOk { proof } => {
+            let (id, secret, nw, np) = sess.challenge.take().ok_or_else(|| err(401, "send AUTH first"))?;
+            if !crate::pair::exchange::verify_wii(&secret, &id, &nw, &np, &proof) {
+                write_err(w, &err(401, "authentication failed")).map_err(io_err)?;
+                return Ok(false);
+            }
+            sess.authed = true;
+            write!(w, "OK\n").map_err(io_err)?;
+        }
         Command::List => {
             let lines: Vec<String> = dolphin::saves(&ctx.dolphin)
                 .map_err(io_err)?
@@ -185,14 +209,47 @@ pub mod tests {
         root
     }
 
-    pub fn start(dolphin: PathBuf) -> (TcpStream, Arc<Ctx>) {
+    pub struct Server {
+        pub addr: std::net::SocketAddr,
+        pub ctx: Arc<Ctx>,
+    }
+
+    impl Server {
+        pub fn connect(&self) -> (BufReader<TcpStream>, TcpStream) {
+            let s = TcpStream::connect(self.addr).unwrap();
+            (BufReader::new(s.try_clone().unwrap()), s)
+        }
+
+        /// A paired, authenticated session.
+        pub fn login(&self) -> (BufReader<TcpStream>, TcpStream) {
+            use crate::pair::exchange::{hex, proof_pc, unhex};
+            let (id, secret, nw) = ("0017ab123456", [9u8; 32], [1u8; 16]);
+            crate::pair::store::save(&self.ctx.app_data, false, id, "Wii 123456", &secret).unwrap();
+            let (mut r, mut w) = self.connect();
+            w.write_all(format!("AUTH {id} {}\n", hex(&nw)).as_bytes()).unwrap();
+            let l = line(&mut r);
+            let (np, proof) = l.strip_prefix("OK ").unwrap().split_once(' ').unwrap();
+            let np = unhex::<16>(np).unwrap();
+            assert_eq!(unhex::<32>(proof).unwrap(), proof_pc(&secret, id, &nw, &np), "PC proves it knows the secret");
+            let mut m = <hmac::Hmac<sha2::Sha256> as hmac::KeyInit>::new_from_slice(&secret).unwrap();
+            for p in [&b"SSM-AUTH-WII-1"[..], id.as_bytes(), &nw, &np] {
+                hmac::Mac::update(&mut m, p);
+            }
+            let mine = hmac::Mac::finalize(m).into_bytes();
+            w.write_all(format!("AUTHOK {}\n", hex(&mine)).as_bytes()).unwrap();
+            assert_eq!(line(&mut r), "OK");
+            (r, w)
+        }
+    }
+
+    pub fn start(dolphin: PathBuf) -> Server {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
         let app_data = dolphin.join("appdata");
         let ctx = Arc::new(Ctx::new(dolphin, app_data, false));
         let c = ctx.clone();
         std::thread::spawn(move || serve_on(listener, c));
-        (TcpStream::connect(addr).unwrap(), ctx)
+        Server { addr, ctx }
     }
 
     pub fn line(r: &mut impl BufRead) -> String {
@@ -200,11 +257,30 @@ pub mod tests {
     }
 
     #[test]
+    fn requires_auth_and_rejects_unknown_or_wrong_proofs() {
+        let root = fixture_dolphin("auth");
+        let srv = start(root.clone());
+        let ctx = &srv.ctx;
+        let (mut r, mut w) = srv.connect();
+        w.write_all(b"LIST\n").unwrap();
+        assert!(line(&mut r).starts_with("ERR 401 "));
+        w.write_all(b"AUTH 0017ab123456 00000000000000000000000000000000\n").unwrap();
+        assert!(line(&mut r).starts_with("ERR 401 "), "unknown console");
+        crate::pair::store::save(&ctx.app_data, false, "0017ab123456", "Wii", &[9u8; 32]).unwrap();
+        w.write_all(b"AUTH 0017ab123456 00000000000000000000000000000000\n").unwrap();
+        assert!(line(&mut r).starts_with("OK "));
+        w.write_all(format!("AUTHOK {}\n", "0".repeat(64)).as_bytes()).unwrap();
+        assert!(line(&mut r).starts_with("ERR 401 "));
+        let mut rest = Vec::new();
+        r.read_to_end(&mut rest).unwrap();
+        assert!(rest.is_empty(), "closed after a wrong proof");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn list_and_get_round_trip() {
         let root = fixture_dolphin("srv");
-        let (s, _) = start(root.clone());
-        let mut r = BufReader::new(s.try_clone().unwrap());
-        let mut w = s;
+        let (mut r, mut w) = start(root.clone()).login();
         let want = "9db183e2b3f2616170d903a13c2699fc5e73c104717fa073f7838ed96d7a0d95";
 
         w.write_all(b"LIST\n").unwrap();

@@ -80,7 +80,7 @@ mod tests {
     use crate::save::hash;
     use crate::server::proto::{read_line, write_frame};
     use crate::server::tests::{fixture_dolphin, start};
-    use std::io::{BufReader, Write};
+    use std::io::Write;
 
     fn put_line(files: &[(&str, &[u8])], hash: &str) -> Vec<u8> {
         let bytes: usize = files.iter().map(|f| f.1.len()).sum();
@@ -94,23 +94,20 @@ mod tests {
     #[test]
     fn put_replaces_save_and_keeps_backup() {
         let root = fixture_dolphin("put");
+        let srv = start(root.clone());
+        let (mut r, mut w) = srv.login();
         let new: &[(&str, &[u8])] = &[("data.bin", b"new data"), ("sub/x.dat", b"x")];
         let mut sf: Vec<_> =
             new.iter().map(|(p, d)| hash::SaveFile { path: p.to_string(), data: d.to_vec() }).collect();
         let h = hash::content_hash(&mut sf);
 
-        let (s, _) = start(root.clone());
-        let mut r = BufReader::new(s.try_clone().unwrap());
-        let mut w = s;
         // Bad hash: rejected, save untouched.
         w.write_all(&put_line(new, &"0".repeat(64))).unwrap();
         assert!(read_line(&mut r).unwrap().unwrap().starts_with("ERR 422 "));
         let data = crate::save::dolphin::find(&root, "RSPE").unwrap().data_dir;
         assert_eq!(std::fs::read(data.join("data.bin")).unwrap(), b"hello wii\n");
 
-        let (s, _) = crate::server::tests::start(root.clone());
-        let mut r = BufReader::new(s.try_clone().unwrap());
-        let mut w = s;
+        let (mut r, mut w) = srv.login(); // a failed PUT ends the session
         w.write_all(&put_line(new, &h)).unwrap();
         assert_eq!(read_line(&mut r).unwrap().unwrap(), format!("OK {h}"));
         assert_eq!(hash::summarize(&data).unwrap().hash, h);

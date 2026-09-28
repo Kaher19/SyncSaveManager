@@ -117,14 +117,14 @@ impl Pairing {
 mod tests {
     use super::exchange::{self, hex, unhex};
     use crate::server::tests::{fixture_dolphin, line, start};
-    use std::io::{BufReader, Write};
+    use std::io::Write;
 
     #[test]
     fn pairs_only_inside_the_window_and_with_approval() {
         let root = fixture_dolphin("pair");
-        let (s, ctx) = start(root.clone());
-        let mut r = BufReader::new(s.try_clone().unwrap());
-        let mut w = s;
+        let srv = start(root.clone());
+        let ctx = &srv.ctx;
+        let (mut r, mut w) = srv.connect();
         let id = "0017ab123456";
         let (sk_w, pk_w) = exchange::key_pair();
         let pair1 = format!("PAIR1 {id} {}\n", hex(&exchange::commit(&pk_w)));

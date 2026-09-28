@@ -28,6 +28,15 @@ pub enum Command {
     Pair1 { console_id: String, commit: [u8; 32] },
     Pair2 { pk_wii: [u8; 32] },
     PairWait,
+    Auth { console_id: String, nonce_wii: [u8; 16] },
+    AuthOk { proof: [u8; 32] },
+}
+
+impl Command {
+    /// Commands allowed before AUTHOK.
+    pub fn is_pre_auth(&self) -> bool {
+        matches!(self, Command::Auth { .. } | Command::AuthOk { .. } | Command::Pair1 { .. } | Command::Pair2 { .. } | Command::PairWait | Command::Bye)
+    }
 }
 
 /// 12 lowercase hex digits (the Wii's MAC).
@@ -69,6 +78,11 @@ pub fn parse_command(line: &str) -> Result<Command, ProtoError> {
         ["PAIR1", id, commit] => Ok(Command::Pair1 { console_id: console_arg(id)?, commit: key_arg(commit)? }),
         ["PAIR2", pk] => Ok(Command::Pair2 { pk_wii: key_arg(pk)? }),
         ["PAIRWAIT"] => Ok(Command::PairWait),
+        ["AUTH", id, nonce] => Ok(Command::Auth {
+            console_id: console_arg(id)?,
+            nonce_wii: crate::pair::exchange::unhex::<16>(nonce).ok_or_else(|| err(400, "malformed nonce"))?,
+        }),
+        ["AUTHOK", proof] => Ok(Command::AuthOk { proof: key_arg(proof)? }),
         ["CHECK", id, wii, base] => {
             Ok(Command::Check { id: id_arg(id)?, wii: opt_hash(wii)?, base_wii: opt_hash(base)? })
         }

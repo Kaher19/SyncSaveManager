@@ -14,7 +14,10 @@
 #include "nand/upload.h"
 #include "nand/isfs.h"
 #include "nand/scan.h"
+#include "monocypher.h"
+#include "net/auth.h"
 #include "net/client.h"
+#include "net/entropy.h"
 #include "net/discovery.h"
 #include "net/proto.h"
 #include "sync/runner.h"
@@ -24,6 +27,7 @@
 static const char* kStatePath = "sd:/apps/syncsavemanager/state.txt";
 static Thread worker;
 static std::atomic<bool> syncRequested(false);
+static std::atomic<bool> pairRequested(false);
 
 static bool stopping() { return worker.stopRequested(); }
 
@@ -93,13 +97,91 @@ static bool check(Connection& c, const std::string& id, const std::string& hash,
 	return true;
 }
 
+// Mutual auth (spec/SPEC-pairing.md). Unpaired = this PC doesn't know us (or we have no secret).
+enum class Auth { Ok, Unpaired, Failed };
+static Auth authenticate(Connection& c, const StateMap& state)
+{
+	auto id = state.find("console_id"), sec = state.find("pc_secret");
+	Key secret, proof, want;
+	if (id == state.end() || sec == state.end() || !fromHex(sec->second, secret, 32))
+		return Auth::Unpaired;
+	Nonce nw, np;
+	entropyBytes(nw, 16);
+	std::string line, rest;
+	Reply rep;
+	if (!c.sendLine("AUTH " + id->second + " " + toHex(nw, 16)) || !c.readLine(line) || !parseReply(line, rep))
+		return Auth::Failed;
+	if (!rep.ok)
+		return rep.code == 401 ? Auth::Unpaired : Auth::Failed;
+	size_t sp = rep.rest.find(' ');
+	if (sp == std::string::npos || !fromHex(rep.rest.substr(0, sp), np, 16) || !fromHex(rep.rest.substr(sp + 1), proof, 32))
+		return Auth::Failed;
+	authProof(secret, true, id->second, nw, np, want);
+	if (!equal32(proof, want))
+		return Auth::Failed; // not the PC we paired with
+	authProof(secret, false, id->second, nw, np, want);
+	crypto_wipe(secret, sizeof(secret));
+	return ask(c, "AUTHOK " + toHex(want, 32), rest) ? Auth::Ok : Auth::Failed;
+}
+
+static bool openSession(Connection& c, u32 pc, int port, const StateMap& state)
+{
+	return c.open(pc, port) && authenticate(c, state) == Auth::Ok;
+}
+
+// One pairing attempt (spec/SPEC-pairing.md). Returns true once the PC approved and the secret is on SD.
+static bool pairOnce(u32 pc, int port, StateMap& state)
+{
+	Connection c;
+	std::string rest;
+	Key sk, pk, commit, pkPc, shared, secret;
+	entropyBytes(sk, 32);
+	x25519PublicKey(sk, pk);
+	pairCommit(pk, commit);
+	const std::string& id = state["console_id"];
+	if (!c.open(pc, port) || !ask(c, "PAIR1 " + id + " " + toHex(commit, 32), rest) || !fromHex(rest, pkPc, 32))
+	{
+		overlayLog("Pairing isn't open on the PC. Type 'pair' there, then press 2 again.");
+		return false;
+	}
+	if (!ask(c, "PAIR2 " + toHex(pk, 32), rest))
+	{
+		overlayLog("Pairing failed. Press 2 to try again.");
+		return false;
+	}
+	pairShared(sk, pkPc, shared);
+	crypto_wipe(sk, sizeof(sk));
+	pairSecret(shared, pk, pkPc, secret);
+	overlayLog("Code: %s  - check the PC shows the same code, then type 'approve' there.", pairCode(shared, pk, pkPc).c_str());
+	crypto_wipe(shared, sizeof(shared));
+	while (!stopping())
+	{
+		usleep(1000 * 1000);
+		if (!ask(c, "PAIRWAIT", rest))
+		{
+			overlayLog("Pairing was rejected or timed out. Press 2 to try again.");
+			return false;
+		}
+		if (rest == "approved")
+		{
+			state["pc_secret"] = toHex(secret, 32);
+			crypto_wipe(secret, sizeof(secret));
+			saveState(state);
+			c.sendLine("BYE");
+			overlayLog("Paired with the PC.");
+			return true;
+		}
+	}
+	return false;
+}
+
 // One sync run over every NAND game (spec/SPEC-sync-engine.md, "Wii sync run").
 static void syncRun(u32 pc, int port, StateMap& state)
 {
 	Connection c;
 	std::string rest;
 	StatusReply st;
-	if (!c.open(pc, port) || !ask(c, "STATUS", rest) || !parseStatusReply(rest, st))
+	if (!openSession(c, pc, port, state) || !ask(c, "STATUS", rest) || !parseStatusReply(rest, st))
 	{
 		overlayLog("Could not talk to the PC.");
 		return;
@@ -131,7 +213,7 @@ static void syncRun(u32 pc, int port, StateMap& state)
 		{
 			overlayLog("%s: %s", id.c_str(), e.c_str());
 			sum.errors++;
-			c.open(pc, port); // the stream may be mid-file after an error
+			openSession(c, pc, port, state); // the stream may be mid-file after an error
 			continue;
 		}
 		switch (step)
@@ -197,6 +279,35 @@ static void* run(void*)
 		overlayLog("Insert an SD card: it holds backups and the sync state.");
 		return nullptr;
 	}
+	if (state["console_id"].empty())
+	{
+		u8 mac[6] = {0};
+		net_get_mac_address(mac);
+		state["console_id"] = toHex(mac, 6);
+		saveState(state);
+	}
+	entropyAdd(state["console_id"].data(), state["console_id"].size());
+	for (;;)
+	{
+		Connection c;
+		Auth a = c.open(pc, port) ? authenticate(c, state) : Auth::Failed;
+		c.sendLine("BYE");
+		if (a == Auth::Ok)
+			break;
+		if (a == Auth::Failed)
+		{
+			overlayLog("Could not verify the PC. If you re-installed SyncSaveManager on the PC, delete pc_secret from state.txt on the SD and pair again.");
+			return nullptr;
+		}
+		overlayLog("This Wii isn't paired yet. On the PC, type 'pair' in SyncSaveManager, then press 2 here.");
+		while (!pairRequested.exchange(false))
+		{
+			if (stopping())
+				return nullptr;
+			usleep(50 * 1000);
+		}
+		pairOnce(pc, port, state);
+	}
 	syncRun(pc, port, state);
 	overlayLog("Press A to sync again.");
 	while (!stopping())
@@ -206,6 +317,11 @@ static void* run(void*)
 		usleep(50 * 1000);
 	}
 	return nullptr;
+}
+
+void appRequestPair()
+{
+	pairRequested = true;
 }
 
 void appRequestSync()

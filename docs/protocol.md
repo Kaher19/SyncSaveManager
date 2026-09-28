@@ -34,6 +34,8 @@ The Wii takes the PC's IP from the reply's source address. Anything else is igno
 | `PUT <ID4> <n> <bytes> <hash>` | (client sends n file frames right after the command) then `OK <hash>` once the save is verified, backed up and replaced. Any PUT error closes the session (the stream may be mid-frame) |
 | `STATUS` | `OK <mode> <cloud_state> <last_cloud_sync\|->`; mode `automatic\|ask\|backup_only`, cloud `active\|disabled\|no_session\|offline\|error` |
 | `CHECK <ID4> <hash_wii\|-> <base_wii\|->` | `OK <state> <action> <new_base_wii\|->` (spec/SPEC-sync-engine.md). state `up_to_date\|no_cloud\|unverified\|pending_upload\|pending_download\|conflict`; action `none\|get\|put\|ask\|wait`. The Wii stores `new_base_wii` when it isn't `-` |
+| `AUTH <console_id> <nonce_wii>` | `OK <nonce_pc> <proof_pc>`; `ERR 401` for an unknown (unpaired or revoked) console |
+| `AUTHOK <proof_wii>` | `OK`, after which every command is allowed; `ERR 401` and close on a wrong proof |
 | `PAIR1 <console_id> <commit>` | `OK <pk_pc>` while the PC's pairing window is open, else `ERR 403` (spec/SPEC-pairing.md) |
 | `PAIR2 <pk_wii>` | `OK` once the commitment checks out (`ERR 422` otherwise); both sides now show the comparison code |
 | `PAIRWAIT` | `OK pending` \| `OK approved`; `ERR 403` if rejected or the window closed |
@@ -46,6 +48,8 @@ The Wii takes the PC's IP from the reply's source address. Anything else is igno
 | Code | Meaning |
 |---|---|
 | 400 | Malformed command or frame (session closed) |
+| 401 | Not authenticated: only AUTH, AUTHOK, PAIR1, PAIR2, PAIRWAIT and BYE are allowed before AUTHOK (spec/SPEC-pairing.md) |
+| 403 | Pairing not open, rejected or expired |
 | 404 | No such save |
 | 409 | Busy: Dolphin is running, writes refused (retry later) |
 | 413 | Over the per-save limits (256 files / 32 MiB) |

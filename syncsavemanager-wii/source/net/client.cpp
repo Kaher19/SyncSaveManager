@@ -1,4 +1,5 @@
 #include "net/client.h"
+#include "net/entropy.h"
 
 #include <network.h>
 #include <string.h>
@@ -65,6 +66,7 @@ bool Connection::fill()
 	if (r <= 0)
 		return false;
 	buf.append(tmp, (size_t)r);
+	entropyStir(); // network arrival times are hard to predict
 	return true;
 }
 

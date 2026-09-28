@@ -4,3 +4,4 @@
 
 void appStart(); // starts the worker; call once after platform init
 void appRequestSync(); // button A: run the sync again
+void appRequestPair(); // button 2: start pairing (after "pair" on the PC)
