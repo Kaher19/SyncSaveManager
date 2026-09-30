@@ -225,12 +225,13 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 ### T17: Wii pairing and mandatory AUTH
 **Description:** The Wii runs the same exchange (vendored Monocypher), shows the comparison code on a debug screen, and stores the secret on SD. From now on the server requires `AUTH`/`AUTHOK` (HMAC-SHA256) before any other command.
 **Acceptance criteria:**
-- [ ] Unauthenticated LIST/GET/PUT/CHECK get `ERR` (one test)
-- [ ] The Wii pairs once and authenticates silently afterwards (checked at Checkpoint 3)
-- [ ] WT checks the Wii HMAC against the Rust HMAC on a shared vector
+- [x] Unauthenticated LIST/GET/PUT/CHECK get `ERR` (one test)
+- [ ] The Wii pairs once and authenticates silently afterwards (checked at Checkpoint 3) — code done (button 2 pairs); 🎮 pending
+- [x] WT checks the Wii HMAC against the Rust HMAC on a shared vector (`testdata/pair-vectors.txt`, plus RFC 4231)
 **Verification:** DT, WT.
 **Dependencies:** T16, T9
-**Files:** `third_party/monocypher/`, `source/net/auth.cpp`, `src/server/session.rs`, `tests/auth.rs`, `tests/test_auth.cpp`
+**Files:** `third_party/monocypher/` (4.0.2), `source/net/{auth,entropy}.{h,cpp}`, `source/app.cpp`, `src/server/{mod,proto}.rs`, `tests/test_auth.cpp`
+**Note:** button 2 now starts pairing (it was the old GET debug trigger); button 1 still runs the T2 NAND spike.
 **Scope:** M
 
 ## Checkpoint 3: secure Wii ↔ PC sync from the CLI
