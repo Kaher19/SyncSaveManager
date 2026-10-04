@@ -243,16 +243,16 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 
 ## Phase 5: wii-ui
 
-- [ ] Spec written and approved: `spec/SPEC-wii-ui.md`
+- [x] Spec written and approved: `spec/SPEC-wii-ui.md` (autonomous run, review at end)
 
 ### T18: Brand asset pipeline
 **Description:** One script (`scripts/render-assets.sh`, using resvg or inkscape) renders `assets/brand/*.svg` into the Wii `icon.png` (128×48), the state-icon PNGs and the desktop icon sizes. Write `meta.xml` with the name SyncSaveManager and a short description (§20.2).
 **Acceptance criteria:**
-- [ ] The script regenerates all PNGs reproducibly from SVG
-- [ ] `apps/syncsavemanager/` contains `boot.dol`, `meta.xml` and `icon.png` (exactly 128×48), and it shows correctly in the Homebrew Channel
+- [x] The script regenerates all PNGs reproducibly from SVG (resvg with bundled fonts only)
+- [ ] `apps/syncsavemanager/` contains `boot.dol`, `meta.xml` and `icon.png` (exactly 128×48), and it shows correctly in the Homebrew Channel — icon.png is 128×48; packaging folder comes with T30; HBC check 🎮 pending
 **Verification:** Run the script; HBC listing checked at Checkpoint 4.
 **Dependencies:** T1 (blocked on the design-system open questions for the lockup)
-**Files:** `scripts/render-assets.sh`, `syncsavemanager-wii/data/icons/*`, `syncsavemanager-wii/meta.xml`
+**Files:** `scripts/render-assets.sh`, `assets/brand/homebrew-icon.svg` (candidate lockup vector, needs designer review), `assets/icons/state-*.svg`, `syncsavemanager-wii/{icon.png,data/state_*.png,data/mark.png}`, `syncsavemanager-desktop/assets/icons/*`
 **Scope:** S
 
 ### T19: libgui shell on mock data
