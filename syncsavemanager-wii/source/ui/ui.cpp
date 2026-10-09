@@ -1,0 +1,63 @@
+#include "ui/ui.h"
+
+#include <ogc/conf.h>
+#include <stdlib.h>
+
+#include "es_mo.h"
+#include "mark_png.h"
+#include "state_conflict_png.h"
+#include "state_no_cloud_png.h"
+#include "state_pending_download_png.h"
+#include "state_pending_upload_png.h"
+#include "state_unverified_png.h"
+#include "state_up_to_date_png.h"
+
+GuiTrigger trigA, trigB;
+static GuiImageData* glyphs[6];
+static GuiImageData* mark;
+
+void uiInit()
+{
+	const unsigned scratch = 256 * 256 * 4 + 256 * sizeof(void*); // our largest PNG is 128x48
+	GuiImageData::setDecodeScratch(malloc(scratch), scratch);
+	const uint8_t* pngs[6] = {state_up_to_date_png, state_pending_upload_png, state_pending_download_png,
+	                          state_conflict_png, state_unverified_png, state_no_cloud_png};
+	for (int i = 0; i < 6; i++)
+		glyphs[i] = new GuiImageData(pngs[i]);
+	mark = new GuiImageData(mark_png);
+	if (CONF_GetLanguage() == CONF_LANG_SPANISH)
+		textTranslator->loadLanguage(es_mo, es_mo_size);
+	trigA.setPrimaryTrigger();
+	trigB.setSecondaryTrigger();
+}
+
+GuiImageData* stateGlyph(StateIcon icon) { return glyphs[(int)icon]; }
+GuiImageData* markImage() { return mark; }
+
+GuiText* text(Owned& o, const std::string& msgid, int size, Rgba color, int x, int y)
+{
+	GuiText* t = o.make<GuiText>(msgid.c_str(), size, px(color));
+	t->setAlignment(ALIGN_H::LEFT, ALIGN_V::TOP);
+	t->setPosition(x, y);
+	return t;
+}
+
+GuiButton* button(Owned& o, const char* msgid, const char* hint, int x, int y, int w)
+{
+	const int h = 40;
+	GuiShape* bg = o.make<GuiShape>(w, h);
+	bg->setCapsule();
+	bg->setPaint(GuiPaint().color(px(kIndigo)));
+	GuiShape* focus = o.make<GuiShape>(w, h);
+	focus->setCapsule();
+	focus->setPaint(GuiPaint().color(px(kIndigo)).stroke(3, px(kTurquoise)));
+	GuiText* label = o.make<GuiText>((std::string(hint) + "  " + Tr(msgid)).c_str(), 18, px(kSurface));
+	GuiButton* b = o.make<GuiButton>(w, h);
+	b->setAlignment(ALIGN_H::LEFT, ALIGN_V::TOP);
+	b->setPosition(x, y);
+	b->setImage(bg);
+	b->setImageOver(focus);
+	b->setLabel(label);
+	b->setTrigger(&trigA);
+	return b;
+}

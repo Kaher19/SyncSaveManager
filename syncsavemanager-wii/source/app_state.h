@@ -1,0 +1,57 @@
+#pragma once
+
+// What the worker publishes and the UI draws (spec/SPEC-wii-ui.md, "One worker, one snapshot").
+
+#include <string>
+#include <vector>
+
+#include "sync/runner.h"
+
+enum class Phase
+{
+	Starting,  // bringing the network up
+	NoNetwork,
+	NoSd,
+	Searching, // looking for the PC
+	Unpaired,  // PC found, this Wii isn't paired
+	Pairing,   // code on screen, waiting for approval
+	BadPc,     // the PC failed to prove the shared secret
+	Checking,  // hashing + CHECK
+	Syncing,   // copying
+	Ready,     // main screen
+};
+
+struct GameRow
+{
+	std::string id, state, action, hash;
+};
+
+struct AppSnapshot
+{
+	unsigned version = 0; // bumped on every change
+	Phase phase = Phase::Starting;
+	std::string pcName, pcIp, mode, cloud, code, message, consoleId;
+	std::vector<GameRow> games;
+	std::string currentGame;
+	int done = 0, total = 0;
+	bool haveSummary = false;
+	Summary summary;
+};
+
+AppSnapshot snapshot();
+
+// Applies `edit` under the lock and bumps the version.
+template <typename F>
+void publish(F edit);
+
+#include "drivers/Mutex.h"
+extern Mutex snapshotMutex;
+extern AppSnapshot snapshotData;
+
+template <typename F>
+void publish(F edit)
+{
+	MutexLock guard(snapshotMutex);
+	edit(snapshotData);
+	snapshotData.version++;
+}
