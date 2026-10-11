@@ -19,7 +19,7 @@ export	FREETYPE_LIBS	:=	`$(DEVKITPRO)/portlibs/ppc/bin/powerpc-eabi-pkg-config -
 #---------------------------------------------------------------------------------
 TARGET		:=	syncsavemanager-wii
 BUILD		:=	build_wii
-SOURCES		:=	source source/net source/nand source/sync source/debug third_party/monocypher third_party/libgui/source/drivers third_party/libgui/source/drivers/ogc third_party/libgui/source/drivers/ogc/wii third_party/libgui/source/libgui
+SOURCES		:=	source source/net source/nand source/sync source/debug source/ui third_party/monocypher third_party/libgui/source/drivers third_party/libgui/source/drivers/ogc third_party/libgui/source/drivers/ogc/wii third_party/libgui/source/libgui
 INCLUDES	:=	source third_party/libgui/source third_party/monocypher
 DATA		:=	data
 
@@ -29,6 +29,10 @@ DATA		:=	data
 
 CFLAGS		=	-g -O2 -Wall -Wextra $(MACHDEP) $(INCLUDE) $(FREETYPE_CFLAGS)
 CXXFLAGS	=	$(CFLAGS) -std=c++11
+# make MOCK=1: UI with mock data and no network, for checking screens in Dolphin
+ifeq ($(MOCK),1)
+CFLAGS	+=	-DSSM_MOCK_UI
+endif
 LDFLAGS		=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map
 
 #---------------------------------------------------------------------------------

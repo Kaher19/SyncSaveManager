@@ -8,11 +8,12 @@ SYNC_SRC := source/sync/sha256.cpp source/sync/save.cpp
 PROTO_SRC := source/net/proto.cpp source/sync/state_file.cpp
 
 .PHONY: test clean
-test: $(BUILD)/test_save $(BUILD)/test_proto $(BUILD)/test_runner $(BUILD)/test_auth
+test: $(BUILD)/test_save $(BUILD)/test_proto $(BUILD)/test_runner $(BUILD)/test_auth $(BUILD)/test_ui
 	$(BUILD)/test_save ../testdata/hash-vectors
 	$(BUILD)/test_proto
 	$(BUILD)/test_runner
 	$(BUILD)/test_auth ../testdata/pair-vectors.txt
+	$(BUILD)/test_ui
 
 $(BUILD)/test_save: tests/test_save.cpp $(SYNC_SRC) source/sync/*.h tests/check.h
 	@mkdir -p $(BUILD)
@@ -29,6 +30,10 @@ $(BUILD)/test_runner: tests/test_runner.cpp source/sync/runner.cpp source/sync/r
 $(BUILD)/test_auth: tests/test_auth.cpp source/net/auth.cpp source/net/auth.h source/sync/sha256.cpp tests/check.h
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXFLAGS) -Ithird_party/monocypher -o $@ tests/test_auth.cpp source/net/auth.cpp source/sync/sha256.cpp third_party/monocypher/monocypher.c
+
+$(BUILD)/test_ui: tests/test_ui.cpp source/ui/state_style.cpp source/ui/state_style.h source/ui/theme.h tests/check.h
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_ui.cpp source/ui/state_style.cpp
 
 clean:
 	rm -rf $(BUILD)

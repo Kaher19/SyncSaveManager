@@ -28,6 +28,7 @@ static const char* kStatePath = "sd:/apps/syncsavemanager/state.txt";
 static Thread worker;
 static std::atomic<bool> syncRequested(false);
 static std::atomic<bool> pairRequested(false);
+static std::atomic<bool> refreshRequested(false);
 
 static bool stopping() { return worker.stopRequested(); }
 
@@ -333,3 +334,11 @@ void appStart()
 {
 	worker.start(run, nullptr, 64 * 1024);
 }
+
+void appRequestRefresh()
+{
+	refreshRequested = true;
+}
+
+// shortcut: no settings screen until T22.
+void appRequestSettings() {}
