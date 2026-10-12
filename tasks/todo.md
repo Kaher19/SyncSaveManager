@@ -258,12 +258,13 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 ### T19: libgui shell on mock data
 **Description:** Theme constants generated from the design-system tokens, the string table (es/en `.lang`), the header with mark + version + cloud status bar, and the main screen with a GuiOptionBrowser of mock games showing state icon + color + label.
 **Acceptance criteria:**
-- [ ] All six states render as in `spec/design-system.md`
-- [ ] Every action is reachable by D-pad focus, not only the pointer
-- [ ] No string literals in UI code (all go through the string table)
+- [ ] All six states render as in `spec/design-system.md` — mock build `SyncSaveManager-Mock.dol` shows all six; Dolphin look pending (user)
+- [x] Every action is reachable by D-pad focus, not only the pointer (◀▶ focus on the 3 buttons, ▲▼ scroll, A/+/− shortcuts)
+- [x] No string literals in UI code (all go through the string table) — English msgids via GuiText/Tr/TrFormat, `data/es.lang`
 **Verification:** WB; a quick look in Dolphin.
 **Dependencies:** T18
-**Files:** `source/ui/{theme,main_screen,header}.cpp`, `source/i18n/*`, `data/lang/{es,en}.lang`
+**Files:** `scripts/gen-theme.py` → `source/ui/theme.h`, `source/ui/{ui,screen,header,main_screen,status_screen,state_style}.*`, `source/app_state.*`, `data/es.lang`, `tests/test_ui.cpp`
+**Note:** GuiOptionBrowser lives in libgui `widgets/` (template art), so the list is built from core elements.
 **Scope:** M
 
 ### T20: Connection screen on real data
