@@ -6,7 +6,8 @@
 #include <stdio.h>
 #include <vector>
 
-#include "debug/overlay.h"
+#include "app_state.h"
+#include "libgui/GuiTextTranslator.h"
 #include "drivers/Platform.h"
 #include "drivers/Thread.h"
 #include "drivers/ogc/wii/WiiNetwork.h"
@@ -29,6 +30,7 @@ static Thread worker;
 static std::atomic<bool> syncRequested(false);
 static std::atomic<bool> pairRequested(false);
 static std::atomic<bool> refreshRequested(false);
+static std::atomic<u32> manualIp(0);
 
 static bool stopping() { return worker.stopRequested(); }
 
@@ -130,6 +132,20 @@ static bool openSession(Connection& c, u32 pc, int port, const StateMap& state)
 	return c.open(pc, port) && authenticate(c, state) == Auth::Ok;
 }
 
+static void say(Phase p, const std::string& message)
+{
+	publish([&](AppSnapshot& s) {
+		s.phase = p;
+		s.message = message;
+	});
+}
+
+static void waitFor(std::atomic<bool>& flag)
+{
+	while (!flag.exchange(false) && !stopping())
+		usleep(50 * 1000);
+}
+
 // One pairing attempt (spec/SPEC-pairing.md). Returns true once the PC approved and the secret is on SD.
 static bool pairOnce(u32 pc, int port, StateMap& state)
 {
@@ -142,25 +158,30 @@ static bool pairOnce(u32 pc, int port, StateMap& state)
 	const std::string& id = state["console_id"];
 	if (!c.open(pc, port) || !ask(c, "PAIR1 " + id + " " + toHex(commit, 32), rest) || !fromHex(rest, pkPc, 32))
 	{
-		overlayLog("Pairing isn't open on the PC. Type 'pair' there, then press 2 again.");
+		say(Phase::Unpaired, Tr("Pairing isn't open on the PC. Type 'pair' there, then press 2 again."));
 		return false;
 	}
 	if (!ask(c, "PAIR2 " + toHex(pk, 32), rest))
 	{
-		overlayLog("Pairing failed. Press 2 to try again.");
+		say(Phase::Unpaired, Tr("Pairing failed. Press 2 to try again."));
 		return false;
 	}
 	pairShared(sk, pkPc, shared);
 	crypto_wipe(sk, sizeof(sk));
 	pairSecret(shared, pk, pkPc, secret);
-	overlayLog("Code: %s  - check the PC shows the same code, then type 'approve' there.", pairCode(shared, pk, pkPc).c_str());
+	std::string code = pairCode(shared, pk, pkPc);
 	crypto_wipe(shared, sizeof(shared));
+	publish([&](AppSnapshot& s) {
+		s.phase = Phase::Pairing;
+		s.code = code;
+		s.message = Tr("Check that the PC shows the same code, then type 'approve' there.");
+	});
 	while (!stopping())
 	{
 		usleep(1000 * 1000);
 		if (!ask(c, "PAIRWAIT", rest))
 		{
-			overlayLog("Pairing was rejected or timed out. Press 2 to try again.");
+			say(Phase::Unpaired, Tr("Pairing was rejected or timed out. Press 2 to try again."));
 			return false;
 		}
 		if (rest == "approved")
@@ -169,31 +190,43 @@ static bool pairOnce(u32 pc, int port, StateMap& state)
 			crypto_wipe(secret, sizeof(secret));
 			saveState(state);
 			c.sendLine("BYE");
-			overlayLog("Paired with the PC.");
 			return true;
 		}
 	}
 	return false;
 }
 
-// One sync run over every NAND game (spec/SPEC-sync-engine.md, "Wii sync run").
-static void syncRun(u32 pc, int port, StateMap& state)
+// One run over every NAND game (spec/SPEC-sync-engine.md, "Wii sync run"). With act=false it only
+// checks (Refresh). Publishes progress and ends in Phase::Ready with every game's row.
+static void syncRun(u32 pc, int port, StateMap& state, bool act)
 {
 	Connection c;
 	std::string rest;
 	StatusReply st;
 	if (!openSession(c, pc, port, state) || !ask(c, "STATUS", rest) || !parseStatusReply(rest, st))
 	{
-		overlayLog("Could not talk to the PC.");
+		say(Phase::Ready, Tr("Could not talk to the PC. Press + to retry."));
 		return;
 	}
 	std::vector<std::string> games = nandGames();
-	overlayLog("Checking %d games (mode: %s)...", (int)games.size(), st.mode.c_str());
+	publish([&](AppSnapshot& s) {
+		s.phase = Phase::Checking;
+		s.mode = st.mode;
+		s.cloud = st.cloud;
+		s.done = 0;
+		s.total = (int)games.size();
+		s.message.clear();
+		s.haveSummary = false;
+	});
+	std::vector<GameRow> rows;
 	Summary sum;
-	for (const std::string& id : games)
+	for (size_t gi = 0; gi < games.size() && !stopping(); gi++)
 	{
-		if (stopping())
-			break;
+		const std::string& id = games[gi];
+		publish([&](AppSnapshot& s) {
+			s.currentGame = id;
+			s.done = (int)gi;
+		});
 		std::vector<LocalFile> files;
 		std::string hash;
 		std::string e = scanNandSave(id, files, hash);
@@ -201,85 +234,88 @@ static void syncRun(u32 pc, int port, StateMap& state)
 		if (e.empty() && !check(c, id, hash, state, r))
 			e = "Could not check this game with the PC.";
 		Step pending, step = e.empty() ? planStep(r, st.mode, pending) : Step::None;
+		if (!act && (step == Step::Get || step == Step::Put))
+			step = Step::Confirm; // Refresh never copies
 		if (step == Step::Get || step == Step::Put)
 		{
-			overlayLog("%s: copying %s... do not turn off the Wii.", id.c_str(), step == Step::Get ? "from the PC" : "to the PC");
+			say(Phase::Syncing, Tr(step == Step::Get ? "Copying from the PC... do not turn off the Wii." : "Copying to the PC... do not turn off the Wii."));
 			e = step == Step::Get ? installFromPc(c, id) : uploadToPc(c, id);
 			if (e.empty() && step == Step::Get)
 				e = scanNandSave(id, files, hash);
 			if (e.empty() && !check(c, id, hash, state, r))
 				e = "Copied, but could not confirm with the PC.";
+			publish([](AppSnapshot& s) { s.phase = Phase::Checking; });
 		}
 		if (!e.empty())
 		{
-			overlayLog("%s: %s", id.c_str(), e.c_str());
+			rows.push_back({id, "unverified", "none", hash});
+			publish([&](AppSnapshot& s) { s.message = id + ": " + Tr(e.c_str()); });
 			sum.errors++;
 			openSession(c, pc, port, state); // the stream may be mid-file after an error
 			continue;
 		}
+		rows.push_back({id, r.state, r.action, hash});
 		switch (step)
 		{
 		case Step::Get: sum.downloaded++; break;
 		case Step::Put: sum.uploaded++; break;
-		case Step::Conflict: sum.conflicts++; overlayLog("%s: conflict, choose a version (coming soon).", id.c_str()); break;
-		// shortcut: no confirm screen until wii-ui (T19+); "ask" mode leaves copies pending.
+		case Step::Conflict: sum.conflicts++; break;
+		// shortcut: no confirm screen yet; "ask" mode and Refresh leave copies pending.
 		case Step::Confirm:
 		case Step::Wait: sum.pending++; break;
 		case Step::None: sum.upToDate++; break;
 		}
 	}
 	c.sendLine("BYE");
-	overlayLog("%s", sum.line().c_str());
+	publish([&](AppSnapshot& s) {
+		s.phase = Phase::Ready;
+		s.games = rows;
+		s.summary = sum;
+		s.haveSummary = act;
+		s.message.clear(); // the main screen shows the translated summary
+	});
+}
+
+// Finds the PC: last IP + broadcast every 2 s; a manual IP from the picker is tried first.
+static u32 findPc(StateMap& state, int& port, std::string& host)
+{
+	struct in_addr last = {0};
+	inet_aton(state["last_ip"].c_str(), &last);
+	say(Phase::Searching, Tr("Open SyncSaveManager on your PC (same network)."));
+	for (int round = 1; !stopping(); round++)
+	{
+		u32 manual = manualIp.exchange(0);
+		u32 pc = discoverPc(manual ? manual : last.s_addr, 2000, port, host);
+		if (pc)
+			return pc;
+		if (round == 3)
+			publish([](AppSnapshot& s) { s.offerIpPicker = true; });
+	}
+	return 0;
 }
 
 static void* run(void*)
 {
-	overlayLog("SyncSaveManager - starting network...");
+	say(Phase::Starting, "");
 	if (!WiiNetwork::ensureUp(stopping))
 	{
-		overlayLog("Network not available. Check the Wii's connection settings.");
+		say(Phase::NoNetwork, Tr("Check the Wii's connection settings, then restart the app."));
 		return nullptr;
 	}
 	char ipStr[16];
 	struct in_addr self = {net_gethostip()};
-	overlayLog("Wii IP: %s", inet_ntoa_r(self, ipStr, sizeof(ipStr)));
+	inet_ntoa_r(self, ipStr, sizeof(ipStr));
+	publish([&](AppSnapshot& s) { s.wiiIp = ipStr; });
 
-	bool sd = platform->getFileSystem()->mountStorageDevice(DEVICE_SD) == MountResult::Success;
-	if (!sd)
-		overlayLog("No SD card: state and backups unavailable.");
-	StateMap state = sd ? loadState() : StateMap();
-	struct in_addr last = {0};
-	inet_aton(state["last_ip"].c_str(), &last);
-
-	int port = 0;
-	std::string host;
-	u32 pc = 0;
-	bool hinted = false;
-	while (!pc && !stopping())
+	while (platform->getFileSystem()->mountStorageDevice(DEVICE_SD) != MountResult::Success)
 	{
-		pc = discoverPc(last.s_addr, 2000, port, host);
-		if (!pc && !hinted)
-		{
-			overlayLog("Looking for the PC... open SyncSaveManager on your PC (same network).");
-			hinted = true;
-		}
+		say(Phase::NoSd, Tr("The SD card holds your backups and the sync state."));
+		for (int i = 0; i < 40 && !stopping(); i++)
+			usleep(50 * 1000);
+		if (stopping())
+			return nullptr;
 	}
-	if (!pc)
-		return nullptr;
-	struct in_addr pcAddr = {pc};
-	inet_ntoa_r(pcAddr, ipStr, sizeof(ipStr));
-	overlayLog("Found %s at %s:%d", host.c_str(), ipStr, port);
-	if (sd && state["last_ip"] != ipStr)
-	{
-		state["last_ip"] = ipStr;
-		saveState(state);
-	}
-
-	if (!sd)
-	{
-		overlayLog("Insert an SD card: it holds backups and the sync state.");
-		return nullptr;
-	}
+	StateMap state = loadState();
 	if (state["console_id"].empty())
 	{
 		u8 mac[6] = {0};
@@ -288,6 +324,26 @@ static void* run(void*)
 		saveState(state);
 	}
 	entropyAdd(state["console_id"].data(), state["console_id"].size());
+	publish([&](AppSnapshot& s) { s.consoleId = state["console_id"]; });
+
+	int port = 0;
+	std::string host;
+	u32 pc = findPc(state, port, host);
+	if (!pc)
+		return nullptr;
+	struct in_addr pcAddr = {pc};
+	inet_ntoa_r(pcAddr, ipStr, sizeof(ipStr));
+	publish([&](AppSnapshot& s) {
+		s.pcName = host;
+		s.pcIp = ipStr;
+		s.offerIpPicker = false;
+	});
+	if (state["last_ip"] != ipStr)
+	{
+		state["last_ip"] = ipStr;
+		saveState(state);
+	}
+
 	for (;;)
 	{
 		Connection c;
@@ -297,27 +353,31 @@ static void* run(void*)
 			break;
 		if (a == Auth::Failed)
 		{
-			overlayLog("Could not verify the PC. If you re-installed SyncSaveManager on the PC, delete pc_secret from state.txt on the SD and pair again.");
+			say(Phase::BadPc, Tr("If you re-installed SyncSaveManager on the PC, delete pc_secret from state.txt on the SD card and pair again."));
 			return nullptr;
 		}
-		overlayLog("This Wii isn't paired yet. On the PC, type 'pair' in SyncSaveManager, then press 2 here.");
-		while (!pairRequested.exchange(false))
-		{
-			if (stopping())
-				return nullptr;
-			usleep(50 * 1000);
-		}
+		say(Phase::Unpaired, Tr("On the PC, type 'pair' in SyncSaveManager, then press 2 here."));
+		waitFor(pairRequested);
+		if (stopping())
+			return nullptr;
 		pairOnce(pc, port, state);
 	}
-	syncRun(pc, port, state);
-	overlayLog("Press A to sync again.");
+
+	syncRun(pc, port, state, true);
 	while (!stopping())
 	{
 		if (syncRequested.exchange(false))
-			syncRun(pc, port, state);
+			syncRun(pc, port, state, true);
+		else if (refreshRequested.exchange(false))
+			syncRun(pc, port, state, false);
 		usleep(50 * 1000);
 	}
 	return nullptr;
+}
+
+void appStart()
+{
+	worker.start(run, nullptr, 64 * 1024);
 }
 
 void appRequestPair()
@@ -330,15 +390,12 @@ void appRequestSync()
 	syncRequested = true;
 }
 
-void appStart()
-{
-	worker.start(run, nullptr, 64 * 1024);
-}
-
 void appRequestRefresh()
 {
 	refreshRequested = true;
 }
 
-// shortcut: no settings screen until T22.
-void appRequestSettings() {}
+void appSetPcIp(u32 ip)
+{
+	manualIp = ip;
+}

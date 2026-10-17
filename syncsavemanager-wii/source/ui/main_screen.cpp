@@ -3,6 +3,22 @@
 #include "app.h"
 #include "ui/header.h"
 
+// The summary line through the string table (runner.cpp's Summary::line is the English, host-tested form).
+static std::string summaryText(const Summary& m)
+{
+	std::string out = TrFormat("%d up to date", m.upToDate);
+	auto add = [&](int n, const char* one, const char* many) {
+		if (n > 0)
+			out += "  \xC2\xB7  " + TrFormat(n == 1 ? one : many, n);
+	};
+	add(m.uploaded, "%d uploaded", "%d uploaded");
+	add(m.downloaded, "%d downloaded", "%d downloaded");
+	add(m.conflicts, "%d conflict", "%d conflicts");
+	add(m.pending, "%d pending", "%d pending");
+	add(m.errors, "%d error", "%d errors");
+	return out;
+}
+
 void MainScreen::build(const AppSnapshot& s)
 {
 	buildHeader(window, owned, s);
@@ -37,8 +53,9 @@ void MainScreen::build(const AppSnapshot& s)
 		range->setAlignment(ALIGN_H::RIGHT, ALIGN_V::TOP);
 		range->setPosition(-24, 410);
 		window.append(range);
-		if (!s.message.empty())
-			addText(s.message, 14, kMuted, 36, 410);
+		std::string line = !s.message.empty() ? s.message : s.haveSummary ? summaryText(s.summary) : "";
+		if (!line.empty())
+			addText(line, 14, kMuted, 36, 410);
 	}
 	sync = addButton("Sync all", "A", 24, 424, 190);
 	refresh = addButton("Refresh", "+", 228, 424, 170);
@@ -73,6 +90,6 @@ void MainScreen::tick(const AppSnapshot& s)
 	{
 		if (settings)
 			settings->resetState();
-		appRequestSettings();
+		uiOpenSettings();
 	}
 }

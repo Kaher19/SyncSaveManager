@@ -31,9 +31,9 @@ $(BUILD)/test_auth: tests/test_auth.cpp source/net/auth.cpp source/net/auth.h so
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXFLAGS) -Ithird_party/monocypher -o $@ tests/test_auth.cpp source/net/auth.cpp source/sync/sha256.cpp third_party/monocypher/monocypher.c
 
-$(BUILD)/test_ui: tests/test_ui.cpp source/ui/state_style.cpp source/ui/state_style.h source/ui/theme.h tests/check.h
+$(BUILD)/test_ui: tests/test_ui.cpp source/ui/state_style.cpp source/ui/ip_pick.cpp source/ui/*.h tests/check.h
 	@mkdir -p $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_ui.cpp source/ui/state_style.cpp
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_ui.cpp source/ui/state_style.cpp source/ui/ip_pick.cpp
 
 clean:
 	rm -rf $(BUILD)

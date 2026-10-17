@@ -10,11 +10,19 @@
 #include "app_state.h"
 #include "nand/isfs_spike.h"
 #include "net/entropy.h"
+#include "ui/ip_picker_screen.h"
 #include "ui/main_screen.h"
 #include "ui/status_screen.h"
 
 static WiiPlatform platformInstance;
 Platform* platform = &platformInstance;
+
+enum class UiMode { Auto, IpPicker, Settings };
+static UiMode uiMode = UiMode::Auto;
+void uiOpenIpPicker() { uiMode = UiMode::IpPicker; }
+// shortcut: no settings screen until T22.
+void uiOpenSettings() {}
+void uiBack() { uiMode = UiMode::Auto; }
 
 uint32_t pressedButtons()
 {
@@ -62,6 +70,7 @@ int main(int, char**)
 
 	MainScreen mainScreen;
 	StatusScreen statusScreen;
+	IpPickerScreen ipScreen;
 	Screen* shown = nullptr;
 	unsigned shownVersion = ~0u;
 	while (!platform->shouldExit())
@@ -82,7 +91,11 @@ int main(int, char**)
 		entropyStir(); // frame timing and button presses feed the pool
 
 		AppSnapshot snap = snapshot();
-		Screen* want = snap.phase == Phase::Ready ? (Screen*)&mainScreen : (Screen*)&statusScreen;
+		Screen* want = uiMode == UiMode::IpPicker ? (Screen*)&ipScreen
+		               : snap.phase == Phase::Ready ? (Screen*)&mainScreen
+		                                            : (Screen*)&statusScreen;
+		if (want == &ipScreen && shown != &ipScreen)
+			ipScreen.open(snap);
 		if (want != shown || snap.version != shownVersion)
 		{
 			want->rebuild(snap);

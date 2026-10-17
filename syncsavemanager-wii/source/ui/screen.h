@@ -38,3 +38,8 @@ protected:
 
 // Buttons pressed this frame on any controller.
 uint32_t pressedButtons();
+
+// UI-only navigation (main.cpp): screens that don't depend on the worker's phase.
+void uiOpenIpPicker();
+void uiOpenSettings();
+void uiBack();

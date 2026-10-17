@@ -19,7 +19,7 @@ export	FREETYPE_LIBS	:=	`$(DEVKITPRO)/portlibs/ppc/bin/powerpc-eabi-pkg-config -
 #---------------------------------------------------------------------------------
 TARGET		:=	syncsavemanager-wii
 BUILD		:=	build_wii
-SOURCES		:=	source source/net source/nand source/sync source/debug source/ui third_party/monocypher third_party/libgui/source/drivers third_party/libgui/source/drivers/ogc third_party/libgui/source/drivers/ogc/wii third_party/libgui/source/libgui
+SOURCES		:=	source source/net source/nand source/sync source/ui third_party/monocypher third_party/libgui/source/drivers third_party/libgui/source/drivers/ogc third_party/libgui/source/drivers/ogc/wii third_party/libgui/source/libgui
 INCLUDES	:=	source third_party/libgui/source third_party/monocypher
 DATA		:=	data
 

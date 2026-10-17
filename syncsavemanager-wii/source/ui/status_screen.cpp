@@ -30,4 +30,20 @@ void StatusScreen::build(const AppSnapshot& s)
 		m->setWrap(true, 544);
 		window.append(m);
 	}
+	if (s.phase == Phase::Searching && s.offerIpPicker)
+		addText("Not found yet? Press A to enter the PC's IP address.", 16, kTurquoise, 48, 300);
+	if (s.phase == Phase::Unpaired)
+		addText("Press 2 to pair.", 18, kTurquoise, 48, 300);
+	if (s.phase == Phase::Pairing)
+	{
+		GuiText* code = add<GuiText>(s.code.c_str(), 72, px(kTurquoise));
+		code->setAlignment(ALIGN_H::CENTRE, ALIGN_V::TOP);
+		code->setPosition(0, 270);
+	}
+}
+
+void StatusScreen::tick(const AppSnapshot& s)
+{
+	if (s.phase == Phase::Searching && s.offerIpPicker && (pressedButtons() & INPUT_BTN_A))
+		uiOpenIpPicker();
 }
