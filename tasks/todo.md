@@ -270,12 +270,12 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 ### T20: Connection screen on real data
 **Description:** Worker threads run discovery, auth, LIST and CHECK. The UI reads mutex-guarded snapshots. Show discovery progress, auto-retry, the "open SyncSaveManager on your PC" message, and the D-pad IP selector fallback (§16.4).
 **Acceptance criteria:**
-- [ ] The UI never freezes during network or hashing work
-- [ ] The IP can be entered with the D-pad only when the broadcast fails
-- [ ] The main screen shows real states after connecting
+- [x] The UI never freezes during network or hashing work (all of it runs on the worker; the UI copies a mutex-guarded snapshot) — 🎮 confirm at Checkpoint 4
+- [x] The IP can be entered with the D-pad only when the broadcast fails (offered after 3 rounds; logic host-tested)
+- [ ] The main screen shows real states after connecting — code done; 🎮 pending
 **Verification:** WB; checked at Checkpoint 4.
 **Dependencies:** T19, T17, T14
-**Files:** `source/ui/connect_screen.cpp`, `source/ui/ip_picker.cpp`, `source/app_state.{h,cpp}`
+**Files:** `source/app.cpp` (publishes phases and rows), `source/ui/{status_screen,ip_picker_screen,ip_pick}.*`, `data/es.lang` (all worker and UI strings)
 **Scope:** M
 
 ### T21: Pairing, progress and summary screens
