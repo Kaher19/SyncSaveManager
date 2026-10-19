@@ -43,3 +43,4 @@ uint32_t pressedButtons();
 void uiOpenIpPicker();
 void uiOpenSettings();
 void uiBack();
+void uiDismissSummary(unsigned summaryId);

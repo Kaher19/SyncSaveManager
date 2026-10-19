@@ -13,6 +13,7 @@
 #include "ui/ip_picker_screen.h"
 #include "ui/main_screen.h"
 #include "ui/status_screen.h"
+#include "ui/summary_screen.h"
 
 static WiiPlatform platformInstance;
 Platform* platform = &platformInstance;
@@ -23,6 +24,8 @@ void uiOpenIpPicker() { uiMode = UiMode::IpPicker; }
 // shortcut: no settings screen until T22.
 void uiOpenSettings() {}
 void uiBack() { uiMode = UiMode::Auto; }
+static unsigned dismissedSummary = 0;
+void uiDismissSummary(unsigned id) { dismissedSummary = id; }
 
 uint32_t pressedButtons()
 {
@@ -71,6 +74,7 @@ int main(int, char**)
 	MainScreen mainScreen;
 	StatusScreen statusScreen;
 	IpPickerScreen ipScreen;
+	SummaryScreen summaryScreen;
 	Screen* shown = nullptr;
 	unsigned shownVersion = ~0u;
 	while (!platform->shouldExit())
@@ -92,6 +96,7 @@ int main(int, char**)
 
 		AppSnapshot snap = snapshot();
 		Screen* want = uiMode == UiMode::IpPicker ? (Screen*)&ipScreen
+		               : snap.phase == Phase::Ready && snap.haveSummary && snap.summaryId != dismissedSummary ? (Screen*)&summaryScreen
 		               : snap.phase == Phase::Ready ? (Screen*)&mainScreen
 		                                            : (Screen*)&statusScreen;
 		if (want == &ipScreen && shown != &ipScreen)

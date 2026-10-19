@@ -36,6 +36,8 @@ struct AppSnapshot
 	std::string currentGame;
 	int done = 0, total = 0;
 	bool haveSummary = false;
+	unsigned summaryId = 0; // bumped after every sync run, so the UI shows each summary once
+	bool cancelled = false;
 	Summary summary;
 };
 

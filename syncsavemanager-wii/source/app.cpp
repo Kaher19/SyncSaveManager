@@ -31,6 +31,7 @@ static std::atomic<bool> syncRequested(false);
 static std::atomic<bool> pairRequested(false);
 static std::atomic<bool> refreshRequested(false);
 static std::atomic<u32> manualIp(0);
+static std::atomic<bool> cancelRequested(false);
 
 static bool stopping() { return worker.stopRequested(); }
 
@@ -220,8 +221,15 @@ static void syncRun(u32 pc, int port, StateMap& state, bool act)
 	});
 	std::vector<GameRow> rows;
 	Summary sum;
+	cancelRequested = false;
+	bool cancelled = false;
 	for (size_t gi = 0; gi < games.size() && !stopping(); gi++)
 	{
+		if (cancelRequested.exchange(false)) // only between games: a copy in progress always finishes
+		{
+			cancelled = true;
+			break;
+		}
 		const std::string& id = games[gi];
 		publish([&](AppSnapshot& s) {
 			s.currentGame = id;
@@ -272,6 +280,9 @@ static void syncRun(u32 pc, int port, StateMap& state, bool act)
 		s.games = rows;
 		s.summary = sum;
 		s.haveSummary = act;
+		s.cancelled = cancelled;
+		if (act)
+			s.summaryId++;
 		s.message.clear(); // the main screen shows the translated summary
 	});
 }
@@ -393,6 +404,11 @@ void appRequestSync()
 void appRequestRefresh()
 {
 	refreshRequested = true;
+}
+
+void appRequestCancel()
+{
+	cancelRequested = true;
 }
 
 void appSetPcIp(u32 ip)

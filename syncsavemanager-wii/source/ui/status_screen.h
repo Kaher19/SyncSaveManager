@@ -10,4 +10,7 @@ public:
 
 protected:
 	void build(const AppSnapshot& s) override;
+
+private:
+	GuiButton* cancel = nullptr;
 };
