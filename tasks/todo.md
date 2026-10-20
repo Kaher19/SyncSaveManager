@@ -281,11 +281,11 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 ### T21: Pairing, progress and summary screens
 **Description:** The pairing screen shows the large comparison code and waits for PC approval. The progress screen shows a per-game bar and Cancel. The summary screen uses the T15 counts.
 **Acceptance criteria:**
-- [ ] First run goes from connect → pair → main with no text entry
-- [ ] Cancel stops safely between files, never mid-NAND-write
+- [ ] First run goes from connect → pair → main with no text entry — code done (button 2 + code on screen); 🎮 pending
+- [x] Cancel stops safely between files, never mid-NAND-write (checked between games; each copy is atomic)
 **Verification:** WB; checked at Checkpoint 4.
 **Dependencies:** T20, T15
-**Files:** `source/ui/{pair_screen,progress_screen}.cpp`
+**Files:** `source/ui/{status_screen,summary_screen}.*` (pairing code and progress live on the status screen), `source/app.cpp`
 **Scope:** S
 
 ### T22: Conflict and settings screens, shutdown safety
