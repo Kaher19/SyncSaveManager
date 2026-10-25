@@ -26,6 +26,13 @@ struct GameRow
 	std::string id, state, action, hash;
 };
 
+struct ConflictInfo
+{
+	std::string id;
+	uint32_t wiiFiles = 0, pcFiles = 0;
+	uint64_t wiiBytes = 0, pcBytes = 0;
+};
+
 struct AppSnapshot
 {
 	unsigned version = 0; // bumped on every change
@@ -33,6 +40,7 @@ struct AppSnapshot
 	std::string pcName, pcIp, wiiIp, mode, cloud, code, message, consoleId;
 	bool offerIpPicker = false; // discovery failed a few rounds: show the D-pad IP picker
 	std::vector<GameRow> games;
+	std::vector<ConflictInfo> conflicts; // still waiting for the user (§16.6)
 	std::string currentGame;
 	int done = 0, total = 0;
 	bool haveSummary = false;

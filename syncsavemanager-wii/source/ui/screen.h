@@ -42,5 +42,6 @@ uint32_t pressedButtons();
 // UI-only navigation (main.cpp): screens that don't depend on the worker's phase.
 void uiOpenIpPicker();
 void uiOpenSettings();
+void uiOpenConflicts();
 void uiBack();
 void uiDismissSummary(unsigned summaryId);

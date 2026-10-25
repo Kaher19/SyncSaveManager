@@ -2,7 +2,7 @@
 
 #include "version.h"
 
-static const char* modeLabel(const std::string& m)
+const char* modeLabel(const std::string& m)
 {
 	return m == "ask" ? "Ask first" : m == "backup_only" ? "Backup only" : m == "automatic" ? "Automatic" : "-";
 }

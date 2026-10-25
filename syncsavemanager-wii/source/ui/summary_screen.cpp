@@ -41,5 +41,7 @@ void SummaryScreen::tick(const AppSnapshot& s)
 	{
 		ok->resetState();
 		uiDismissSummary(s.summaryId);
+		if (!s.conflicts.empty())
+			uiOpenConflicts();
 	}
 }

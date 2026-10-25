@@ -8,9 +8,10 @@
 #include "font_ttf.h"
 #include "app.h"
 #include "app_state.h"
-#include "nand/isfs_spike.h"
 #include "net/entropy.h"
+#include "ui/conflict_screen.h"
 #include "ui/ip_picker_screen.h"
+#include "ui/settings_screen.h"
 #include "ui/main_screen.h"
 #include "ui/status_screen.h"
 #include "ui/summary_screen.h"
@@ -18,11 +19,11 @@
 static WiiPlatform platformInstance;
 Platform* platform = &platformInstance;
 
-enum class UiMode { Auto, IpPicker, Settings };
+enum class UiMode { Auto, IpPicker, Settings, Conflicts };
 static UiMode uiMode = UiMode::Auto;
 void uiOpenIpPicker() { uiMode = UiMode::IpPicker; }
-// shortcut: no settings screen until T22.
-void uiOpenSettings() {}
+void uiOpenSettings() { uiMode = UiMode::Settings; }
+void uiOpenConflicts() { uiMode = UiMode::Conflicts; }
 void uiBack() { uiMode = UiMode::Auto; }
 static unsigned dismissedSummary = 0;
 void uiDismissSummary(unsigned id) { dismissedSummary = id; }
@@ -75,32 +76,44 @@ int main(int, char**)
 	StatusScreen statusScreen;
 	IpPickerScreen ipScreen;
 	SummaryScreen summaryScreen;
+	ConflictScreen conflictScreen;
+	SettingsScreen settingsScreen;
+	unsigned rumbledFor = 0;
+	int rumbleFrames = 0;
 	Screen* shown = nullptr;
 	unsigned shownVersion = ~0u;
 	while (!platform->shouldExit())
 	{
 		platform->getInput()->update();
 		uint32_t b = pressedButtons();
-		if (b & INPUT_BTN_HOME)
+		// HOME, Power and Reset all leave through JoinAll below, which waits for a NAND write to finish.
+		if ((b & INPUT_BTN_HOME) || platform->getSystemEvent() == SystemEvent::ResetRequested)
 			platform->triggerExit();
-		// T2 spike: button 1 probes NAND access; the result is logged on SD (isfs-spike.txt).
-		if (b & INPUT_BTN_1)
-		{
-			bool sd = platform->getFileSystem()->mountStorageDevice(DEVICE_SD) == MountResult::Success;
-			bool ok = sd && runIsfsSpike();
-			publish([&](AppSnapshot& s) { s.message = ok ? "NAND test: write works" : "NAND test failed (see isfs-spike.txt)"; });
-		}
-		if (b & INPUT_BTN_2)
-			appRequestPair();
 		entropyStir(); // frame timing and button presses feed the pool
 
 		AppSnapshot snap = snapshot();
+		if ((b & INPUT_BTN_2) && snap.phase == Phase::Unpaired)
+			appRequestPair();
+		if (snap.summaryId != rumbledFor && (snap.summary.conflicts || snap.summary.errors))
+		{
+			rumbledFor = snap.summaryId;
+			rumbleFrames = 18; // ~0.3 s, only for conflicts and errors (§19.6)
+		}
+		for (int ch = 0; ch < 4; ch++)
+			platform->getInput()->setRumble(ch, rumbleFrames > 0);
+		if (rumbleFrames > 0)
+			rumbleFrames--;
+		bool busy = snap.phase == Phase::Syncing || snap.phase == Phase::Checking;
 		Screen* want = uiMode == UiMode::IpPicker ? (Screen*)&ipScreen
+		               : uiMode == UiMode::Settings ? (Screen*)&settingsScreen
+		               : uiMode == UiMode::Conflicts && !busy ? (Screen*)&conflictScreen
 		               : snap.phase == Phase::Ready && snap.haveSummary && snap.summaryId != dismissedSummary ? (Screen*)&summaryScreen
 		               : snap.phase == Phase::Ready ? (Screen*)&mainScreen
 		                                            : (Screen*)&statusScreen;
 		if (want == &ipScreen && shown != &ipScreen)
 			ipScreen.open(snap);
+		if (want == &conflictScreen && shown != &conflictScreen && shown != &statusScreen)
+			conflictScreen.open();
 		if (want != shown || snap.version != shownVersion)
 		{
 			want->rebuild(snap);
@@ -114,6 +127,20 @@ int main(int, char**)
 		platform->getVideo()->render();
 	}
 
+	for (int ch = 0; ch < 4; ch++)
+		platform->getInput()->setRumble(ch, false);
+	if (appIsWritingNand())
+	{
+		// One last frame so the wait in JoinAll isn't a frozen screen.
+		publish([](AppSnapshot& s) {
+			s.phase = Phase::Syncing;
+			s.message = Tr("Finishing the copy before closing... do not turn off the Wii.");
+		});
+		AppSnapshot snap = snapshot();
+		statusScreen.rebuild(snap);
+		statusScreen.window.draw();
+		platform->getVideo()->render();
+	}
 	Thread::JoinAll();
 	platform->requestExit();
 }

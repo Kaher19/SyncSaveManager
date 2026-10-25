@@ -57,6 +57,13 @@ void MainScreen::build(const AppSnapshot& s)
 		if (!line.empty())
 			addText(line, 14, kMuted, 36, 410);
 	}
+	if (!s.conflicts.empty())
+	{
+		GuiText* c = owned.make<GuiText>(TrFormat("1: resolve %d", (int)s.conflicts.size()).c_str(), 14, px(kCoral));
+		c->setAlignment(ALIGN_H::RIGHT, ALIGN_V::TOP);
+		c->setPosition(-24, 392);
+		window.append(c);
+	}
 	sync = addButton("Sync all", "A", 24, 424, 190);
 	refresh = addButton("Refresh", "+", 228, 424, 170);
 	settings = addButton("Settings", "-", 412, 424, 180);
@@ -86,6 +93,8 @@ void MainScreen::tick(const AppSnapshot& s)
 			refresh->resetState();
 		appRequestRefresh();
 	}
+	if ((b & INPUT_BTN_1) && !s.conflicts.empty())
+		uiOpenConflicts();
 	if ((b & INPUT_BTN_MINUS) || (settings && settings->getState() == STATE::CLICKED))
 	{
 		if (settings)

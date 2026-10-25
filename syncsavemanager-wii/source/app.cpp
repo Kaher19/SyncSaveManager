@@ -1,6 +1,8 @@
 #include "app.h"
 
 #include <atomic>
+#include <map>
+#include <stdlib.h>
 #include <network.h>
 #include <unistd.h>
 #include <stdio.h>
@@ -9,6 +11,7 @@
 #include "app_state.h"
 #include "libgui/GuiTextTranslator.h"
 #include "drivers/Platform.h"
+#include "drivers/Mutex.h"
 #include "drivers/Thread.h"
 #include "drivers/ogc/wii/WiiNetwork.h"
 #include "nand/install.h"
@@ -32,6 +35,10 @@ static std::atomic<bool> pairRequested(false);
 static std::atomic<bool> refreshRequested(false);
 static std::atomic<u32> manualIp(0);
 static std::atomic<bool> cancelRequested(false);
+static std::atomic<bool> nandWriting(false);
+static Mutex resolveMutex;
+static std::string resolveId; // conflict choice from the UI, empty when none
+static bool resolveUseWii = false;
 
 static bool stopping() { return worker.stopRequested(); }
 
@@ -197,6 +204,30 @@ static bool pairOnce(u32 pc, int port, StateMap& state)
 	return false;
 }
 
+static std::string installMarked(Connection& c, const std::string& id)
+{
+	nandWriting = true;
+	std::string e = installFromPc(c, id);
+	nandWriting = false;
+	return e;
+}
+
+static bool listPc(Connection& c, std::map<std::string, ListEntry>& out)
+{
+	std::string rest, line;
+	if (!ask(c, "LIST", rest))
+		return false;
+	int n = atoi(rest.c_str());
+	for (int i = 0; i < n; i++)
+	{
+		ListEntry e;
+		if (!c.readLine(line) || !parseListEntry(line, e))
+			return false;
+		out[e.id] = e;
+	}
+	return true;
+}
+
 // One run over every NAND game (spec/SPEC-sync-engine.md, "Wii sync run"). With act=false it only
 // checks (Refresh). Publishes progress and ends in Phase::Ready with every game's row.
 static void syncRun(u32 pc, int port, StateMap& state, bool act)
@@ -210,6 +241,9 @@ static void syncRun(u32 pc, int port, StateMap& state, bool act)
 		return;
 	}
 	std::vector<std::string> games = nandGames();
+	std::map<std::string, ListEntry> pcList;
+	listPc(c, pcList);
+	std::vector<ConflictInfo> conflicts;
 	publish([&](AppSnapshot& s) {
 		s.phase = Phase::Checking;
 		s.mode = st.mode;
@@ -247,7 +281,7 @@ static void syncRun(u32 pc, int port, StateMap& state, bool act)
 		if (step == Step::Get || step == Step::Put)
 		{
 			say(Phase::Syncing, Tr(step == Step::Get ? "Copying from the PC... do not turn off the Wii." : "Copying to the PC... do not turn off the Wii."));
-			e = step == Step::Get ? installFromPc(c, id) : uploadToPc(c, id);
+			e = step == Step::Get ? installMarked(c, id) : uploadToPc(c, id);
 			if (e.empty() && step == Step::Get)
 				e = scanNandSave(id, files, hash);
 			if (e.empty() && !check(c, id, hash, state, r))
@@ -267,7 +301,23 @@ static void syncRun(u32 pc, int port, StateMap& state, bool act)
 		{
 		case Step::Get: sum.downloaded++; break;
 		case Step::Put: sum.uploaded++; break;
-		case Step::Conflict: sum.conflicts++; break;
+		case Step::Conflict:
+		{
+			sum.conflicts++;
+			ConflictInfo ci;
+			ci.id = id;
+			ci.wiiFiles = (uint32_t)files.size();
+			for (const LocalFile& f : files)
+				ci.wiiBytes += f.size;
+			auto pcIt = pcList.find(id);
+			if (pcIt != pcList.end())
+			{
+				ci.pcFiles = pcIt->second.files;
+				ci.pcBytes = pcIt->second.bytes;
+			}
+			conflicts.push_back(ci);
+			break;
+		}
 		// shortcut: no confirm screen yet; "ask" mode and Refresh leave copies pending.
 		case Step::Confirm:
 		case Step::Wait: sum.pending++; break;
@@ -278,12 +328,56 @@ static void syncRun(u32 pc, int port, StateMap& state, bool act)
 	publish([&](AppSnapshot& s) {
 		s.phase = Phase::Ready;
 		s.games = rows;
+		s.conflicts = conflicts;
 		s.summary = sum;
 		s.haveSummary = act;
 		s.cancelled = cancelled;
 		if (act)
 			s.summaryId++;
 		s.message.clear(); // the main screen shows the translated summary
+	});
+}
+
+// The user's choice for one conflict (§16.6): copy the chosen side over the other (each side backs up
+// first), then CHECK again so both bases match.
+static void resolve(u32 pc, int port, StateMap& state, const std::string& id, bool useWii)
+{
+	if (snapshot().mode == "backup_only")
+	{
+		publish([](AppSnapshot& s) { s.message = Tr("The PC is in \"Backup only\" mode: change it on the PC to resolve conflicts."); });
+		return;
+	}
+	say(Phase::Syncing, Tr(useWii ? "Copying to the PC... do not turn off the Wii." : "Copying from the PC... do not turn off the Wii."));
+	Connection c;
+	std::vector<LocalFile> files;
+	std::string hash;
+	CheckReply r;
+	std::string e = openSession(c, pc, port, state) ? "" : "Could not talk to the PC.";
+	if (e.empty())
+		e = useWii ? uploadToPc(c, id) : installMarked(c, id);
+	if (e.empty())
+		e = scanNandSave(id, files, hash);
+	if (e.empty())
+	{
+		if (!check(c, id, hash, state, r))
+			e = "Copied, but could not confirm with the PC.";
+	}
+	c.sendLine("BYE");
+	publish([&](AppSnapshot& s) {
+		s.phase = Phase::Ready;
+		s.message = e.empty() ? "" : id + ": " + Tr(e.c_str());
+		if (!e.empty())
+			return;
+		for (size_t i = 0; i < s.conflicts.size(); i++)
+			if (s.conflicts[i].id == id)
+				s.conflicts.erase(s.conflicts.begin() + i);
+		for (GameRow& g : s.games)
+			if (g.id == id)
+			{
+				g.state = r.state;
+				g.action = r.action;
+				g.hash = hash;
+			}
 	});
 }
 
@@ -381,6 +475,18 @@ static void* run(void*)
 			syncRun(pc, port, state, true);
 		else if (refreshRequested.exchange(false))
 			syncRun(pc, port, state, false);
+		else
+		{
+			std::string id;
+			bool useWii;
+			{
+				MutexLock guard(resolveMutex);
+				id.swap(resolveId);
+				useWii = resolveUseWii;
+			}
+			if (!id.empty())
+				resolve(pc, port, state, id, useWii);
+		}
 		usleep(50 * 1000);
 	}
 	return nullptr;
@@ -409,6 +515,18 @@ void appRequestRefresh()
 void appRequestCancel()
 {
 	cancelRequested = true;
+}
+
+void appResolve(const std::string& id, bool useWii)
+{
+	MutexLock guard(resolveMutex);
+	resolveId = id;
+	resolveUseWii = useWii;
+}
+
+bool appIsWritingNand()
+{
+	return nandWriting;
 }
 
 void appSetPcIp(u32 ip)
