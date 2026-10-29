@@ -291,12 +291,13 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 ### T22: Conflict and settings screens, shutdown safety
 **Description:** The conflict screen shows two cards (Wii vs PC/cloud) with A / B / 1 and a backup before any overwrite (§16.6). The read-only settings screen shows mode, paired PC and versions. Power/Reset during a NAND write finishes or reverts the file, then joins threads, then exits (§19.6).
 **Acceptance criteria:**
-- [ ] Choosing either version creates a backup first; "1" leaves both untouched
-- [ ] Power during a write never leaves a partial save (🎮)
-- [ ] Optional rumble only on conflict/error
+- [x] Choosing either version creates a backup first; "1" leaves both untouched (PUT backs up on the PC, GET backs up to SD; 1 only skips)
+- [ ] Power during a write never leaves a partial save (🎮) — by design: HOME/Power/Reset exit through JoinAll, which waits for the atomic install; 🎮 pending
+- [x] Optional rumble only on conflict/error (0.3 s pulse when a run ends with conflicts or errors)
 **Verification:** WB; 🎮 at Checkpoint 4.
 **Dependencies:** T21
-**Files:** `source/ui/{conflict_screen,settings_screen}.cpp`, `source/nand/isfs.cpp`, `source/main.cpp`
+**Files:** `source/ui/{conflict_screen,settings_screen}.*`, `source/app.cpp` (conflict info, resolve, NAND-write flag), `source/main.cpp`
+**Notes:** rumble is always on (not configurable yet); the T2 NAND test moved to Settings (button 1); on main, 1 opens the conflicts.
 **Scope:** M
 
 ## Checkpoint 4: daily Wii flow
