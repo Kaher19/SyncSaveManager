@@ -1,1 +1,3 @@
 target/
+# Real OAuth values for local builds (see oauth.env.example). Never commit.
+oauth.env
