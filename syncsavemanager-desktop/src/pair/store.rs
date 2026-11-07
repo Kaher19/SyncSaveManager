@@ -6,17 +6,17 @@ use crate::sync::store;
 use std::io;
 use std::path::Path;
 
-const SERVICE: &str = "SyncSaveManager";
+pub(crate) const SERVICE: &str = "SyncSaveManager";
 
 fn entry(id: &str) -> Option<keyring::Entry> {
     keyring::Entry::new(SERVICE, &format!("console:{id}")).ok()
 }
 
-fn file_store(app_data: &Path, name: &str) -> io::Result<store::Store> {
+pub(crate) fn file_store(app_data: &Path, name: &str) -> io::Result<store::Store> {
     store::load(&app_data.join(name))
 }
 
-fn save_private(app_data: &Path, s: &store::Store) -> io::Result<()> {
+pub(crate) fn save_private(app_data: &Path, s: &store::Store) -> io::Result<()> {
     let path = app_data.join("secrets.txt");
     store::save(&path, s)?;
     #[cfg(unix)]

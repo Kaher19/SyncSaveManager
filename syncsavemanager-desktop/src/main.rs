@@ -8,7 +8,7 @@ use std::net::UdpSocket;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: syncsavemanager-desktop <list|serve|listen> [--dolphin-dir DIR]";
+const USAGE: &str = "usage: syncsavemanager-desktop <list|serve|listen|connect|disconnect> [--dolphin-dir DIR]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -19,6 +19,8 @@ fn main() -> ExitCode {
         .map(PathBuf::from);
     let result = match args.first().map(String::as_str) {
         Some("list") => dolphin_dir(dolphin_override).and_then(|d| list(&d)),
+        Some("connect") => connect(&save::backup::app_data_dir()),
+        Some("disconnect") => cloud::auth::disconnect(&save::backup::app_data_dir(), true).map(|_| println!("Disconnected from Google Drive.")),
         Some("serve") => dolphin_dir(dolphin_override).and_then(serve),
         Some("listen") => listen(),
         _ => {
@@ -70,8 +72,16 @@ fn serve(dolphin: PathBuf) -> std::io::Result<()> {
         server::TCP_PORT,
         server::discovery::PORT
     );
-    if cloud::oauth_client().is_none() {
-        println!("Google Drive: not available in this build (no OAuth client ID; see oauth.env.example)");
+    // shortcut: a one-off check until the cloud worker (T25) keeps the state.
+    match cloud::auth::Session::load(&save::backup::app_data_dir(), true) {
+        _ if cloud::oauth_client().is_none() => {
+            println!("Google Drive: not available in this build (no OAuth client ID; see oauth.env.example)")
+        }
+        None => println!("Google Drive: not connected (type connect)"),
+        Some(s) => match cloud::drive::Drive::new(s).root() {
+            Ok(_) => println!("Google Drive: connected"),
+            Err(e) => println!("Google Drive: {e}"),
+        },
     }
     let ctx = std::sync::Arc::new(server::Ctx::new(dolphin, save::backup::app_data_dir(), true));
     let c = ctx.clone();
@@ -81,7 +91,7 @@ fn serve(dolphin: PathBuf) -> std::io::Result<()> {
             std::process::exit(1);
         }
     });
-    println!("commands: pair | approve | reject | consoles | revoke <console_id> | quit");
+    println!("{CONSOLE_HELP}");
     for line in std::io::stdin().lines() {
         let line = line?;
         let words: Vec<&str> = line.split_whitespace().collect();
@@ -109,10 +119,29 @@ fn serve(dolphin: PathBuf) -> std::io::Result<()> {
                 let known = pair::store::revoke(app_data, ctx.use_keyring, id)?;
                 println!("{}", if known { "Revoked." } else { "No such console." });
             }
+            ["connect"] => connect(app_data)?,
+            ["disconnect"] => {
+                cloud::auth::disconnect(app_data, ctx.use_keyring)?;
+                println!("Disconnected from Google Drive.");
+            }
             ["quit"] => return Ok(()),
             [] => {}
-            _ => println!("commands: pair | approve | reject | consoles | revoke <console_id> | quit"),
+            _ => println!("{CONSOLE_HELP}"),
         }
+    }
+    Ok(())
+}
+
+const CONSOLE_HELP: &str =
+    "commands: pair | approve | reject | consoles | revoke <console_id> | connect | disconnect | quit";
+
+/// Signs in to Google once (browser) and makes sure the Drive folder exists.
+fn connect(app_data: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(app_data)?;
+    let r = cloud::auth::connect(app_data, true).and_then(|s| cloud::drive::Drive::new(s).root());
+    match r {
+        Ok(_) => println!("Connected to Google Drive. Saves go to the SyncSaveManager folder."),
+        Err(e) => eprintln!("Google Drive: {e}"),
     }
     Ok(())
 }
