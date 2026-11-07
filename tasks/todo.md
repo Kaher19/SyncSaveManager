@@ -308,13 +308,13 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 
 ## Phase 6: cloud-drive
 
-- [ ] Spec written and approved: `spec/SPEC-cloud-drive.md`
+- [x] Spec written and approved: `spec/SPEC-cloud-drive.md` (autonomous run, review at end)
 
 ### T23: OAuth and the `connect` command
 **Description:** Desktop OAuth with PKCE and a localhost redirect, the refresh token in the keyring, the `drive.file` scope, and creation of the `SyncSaveManager/` folder.
 **Acceptance criteria:**
-- [ ] `connect` completes in the browser and survives restart without asking again
-- [ ] A revoked token yields the "No session" state, not a crash
+- [ ] `connect` completes in the browser and survives restart without asking again — code done; 👤 pending (needs your Google account: `syncsavemanager-desktop connect`, then `serve` prints "Google Drive: connected")
+- [ ] A revoked token yields the "No session" state, not a crash — code done (invalid_grant → NoSession); 👤 pending
 **Verification:** Manual with a real Google account.
 **Dependencies:** T13
 **Files:** `src/cloud/{mod,auth}.rs`
