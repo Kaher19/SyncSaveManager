@@ -8,7 +8,7 @@ use std::net::UdpSocket;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: syncsavemanager-desktop <list|serve|listen|connect|disconnect> [--dolphin-dir DIR]";
+const USAGE: &str = "usage: syncsavemanager-desktop <list|serve|listen|connect|disconnect|cloud list|cloud push ID|cloud pull ID> [--dolphin-dir DIR]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -21,6 +21,7 @@ fn main() -> ExitCode {
         Some("list") => dolphin_dir(dolphin_override).and_then(|d| list(&d)),
         Some("connect") => connect(&save::backup::app_data_dir()),
         Some("disconnect") => cloud::auth::disconnect(&save::backup::app_data_dir(), true).map(|_| println!("Disconnected from Google Drive.")),
+        Some("cloud") => dolphin_dir(dolphin_override.clone()).and_then(|d| cloud_cmd(&d, &args[1..])),
         Some("serve") => dolphin_dir(dolphin_override).and_then(serve),
         Some("listen") => listen(),
         _ => {
@@ -142,6 +143,47 @@ fn connect(app_data: &std::path::Path) -> std::io::Result<()> {
     match r {
         Ok(_) => println!("Connected to Google Drive. Saves go to the SyncSaveManager folder."),
         Err(e) => eprintln!("Google Drive: {e}"),
+    }
+    Ok(())
+}
+
+/// Manual cloud transfers (T24 check): `cloud list`, `cloud push ID`, `cloud pull ID`.
+fn cloud_cmd(dolphin: &std::path::Path, args: &[String]) -> std::io::Result<()> {
+    let app_data = save::backup::app_data_dir();
+    let Some(session) = cloud::auth::Session::load(&app_data, true) else {
+        eprintln!("Google Drive isn't connected (run connect first)");
+        return Ok(());
+    };
+    let mut drive = cloud::drive::Drive::new(session);
+    let run = |drive: &mut cloud::drive::Drive| -> Result<(), cloud::CloudError> {
+        let saves = drive.saves()?;
+        let other = |e: std::io::Error| cloud::CloudError::Other(e.to_string());
+        match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+            ["list"] => {
+                for (id, s) in &saves {
+                    println!("{id} {} rev {} {} bytes", s.content_sha256, s.revision, s.size);
+                }
+            }
+            ["push", id] => {
+                let s = save::dolphin::find(dolphin, id).ok_or_else(|| cloud::CloudError::Other(format!("{id}: no save in Dolphin")))?;
+                let mut files = save::hash::read_save(&s.data_dir).map_err(other)?;
+                println!("{id}: uploaded {}", drive.upload_save(id, &mut files, saves.get(*id))?);
+            }
+            ["pull", id] => {
+                let s = saves.get(*id).ok_or_else(|| cloud::CloudError::Other(format!("{id}: not in the cloud")))?;
+                if save::backup::dolphin_running() {
+                    return Err(cloud::CloudError::Other("Dolphin is running; close it first".into()));
+                }
+                let files = drive.download_save(s)?;
+                server::put::install(dolphin, &app_data, id, &files).map_err(other)?;
+                println!("{id}: installed {} (old save backed up)", s.content_sha256);
+            }
+            _ => eprintln!("usage: cloud list | cloud push <ID4> | cloud pull <ID4>"),
+        }
+        Ok(())
+    };
+    if let Err(e) = run(&mut drive) {
+        eprintln!("Google Drive: {e}");
     }
     Ok(())
 }

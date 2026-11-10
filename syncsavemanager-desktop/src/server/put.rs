@@ -38,13 +38,21 @@ pub fn put(
     }
 
     let _guard = ctx.put_lock.lock().unwrap_or_else(|e| e.into_inner());
-    let hex = id::id_to_hex(id).ok_or_else(|| err(422, "invalid ID"))?;
-    let title = dolphin::titles_dir(&ctx.dolphin).join(hex);
-    swap_in(ctx, id, &title, &received).map_err(|e| err(500, format!("write failed: {e}")))?;
+    if !id::is_valid_id(id) {
+        return Err(err(422, "invalid ID"));
+    }
+    install(&ctx.dolphin, &ctx.app_data, id, &received).map_err(|e| err(500, format!("write failed: {e}")))?;
     Ok(got)
 }
 
-fn swap_in(ctx: &Ctx, id: &str, title: &Path, files: &[hash::SaveFile]) -> std::io::Result<()> {
+/// Replaces Dolphin's save `id` (a valid ID4) with `files`: stage, back up the old save, swap.
+/// The caller holds `put_lock` and has verified the content.
+pub fn install(dolphin_dir: &Path, app_data: &Path, id: &str, files: &[hash::SaveFile]) -> std::io::Result<()> {
+    let hex = id::id_to_hex(id).ok_or_else(|| std::io::Error::other("invalid ID"))?;
+    swap_in(app_data, id, &dolphin::titles_dir(dolphin_dir).join(hex), files)
+}
+
+fn swap_in(app_data: &Path, id: &str, title: &Path, files: &[hash::SaveFile]) -> std::io::Result<()> {
     // Staged next to the target so the final renames never cross filesystems.
     let (data, new, old) = (title.join("data"), title.join("data.ssm-new"), title.join("data.ssm-old"));
     for stale in [&new, &old] {
@@ -60,7 +68,7 @@ fn swap_in(ctx: &Ctx, id: &str, title: &Path, files: &[hash::SaveFile]) -> std::
     fs::create_dir_all(&new)?; // a save with zero files is still a dir
     let had_data = data.exists();
     if had_data {
-        backup::backup(&ctx.app_data, id, &data)?;
+        backup::backup(app_data, id, &data)?;
         fs::rename(&data, &old)?;
     }
     if let Err(e) = fs::rename(&new, &data) {

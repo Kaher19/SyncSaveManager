@@ -1,6 +1,7 @@
 //! Google Drive (spec/SPEC-cloud-drive.md).
 
 pub mod auth;
+pub mod archive;
 pub mod drive;
 
 /// The OAuth "Desktop app" client baked in at build time (see build.rs), if one was configured.
