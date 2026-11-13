@@ -323,9 +323,9 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 ### T24: Upload and download one save
 **Description:** Write `SyncSaveManager/<ID4>/save.zip` + `manifest.json` (§15.4), with `content_sha256` in appProperties. Verify Drive's `md5Checksum` and re-hash after download.
 **Acceptance criteria:**
-- [ ] Round trip: upload, then download into an empty dir, gives the same canonical hash
-- [ ] Status of all games comes from one list request (appProperties), without downloads
-- [ ] A remote change during upload aborts and recomputes the state
+- [ ] Round trip: upload, then download into an empty dir, gives the same canonical hash — zip round trip tested; Drive part 👤 pending (`cloud push RSPE`, `cloud pull RSPE`)
+- [x] Status of all games comes from one list request (appProperties), without downloads (`Drive::saves`)
+- [ ] A remote change during upload aborts and recomputes the state — handled in T25's pass (re-list after upload; Drive v3 has no conditional update)
 **Verification:** DT (manifest/zip round trip keeps the canonical hash, local only); manual against real Drive.
 **Dependencies:** T23
 **Files:** `src/cloud/{drive,zip,manifest}.rs`
