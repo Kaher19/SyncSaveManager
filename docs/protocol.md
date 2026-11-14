@@ -32,7 +32,7 @@ The Wii takes the PC's IP from the reply's source address. Anything else is igno
 | `MANIFEST <ID4>` | `OK <n>` then n lines `<sha256> <size> <path>` |
 | `GET <ID4>` | `OK <n> <bytes> <hash>` then n file frames |
 | `PUT <ID4> <n> <bytes> <hash>` | (client sends n file frames right after the command) then `OK <hash>` once the save is verified, backed up and replaced. Any PUT error closes the session (the stream may be mid-frame) |
-| `STATUS` | `OK <mode> <cloud_state> <last_cloud_sync\|->`; mode `automatic\|ask\|backup_only`, cloud `active\|disabled\|no_session\|offline\|error` |
+| `STATUS` | `OK <mode> <cloud_state> <last_cloud_sync\|->`; mode `automatic\|ask\|backup_only`, cloud `active\|disabled\|no_session\|offline\|error`; last sync as UTC `YYYYMMDD-HHMMSS` |
 | `CHECK <ID4> <hash_wii\|-> <base_wii\|->` | `OK <state> <action> <new_base_wii\|->` (spec/SPEC-sync-engine.md). state `up_to_date\|no_cloud\|unverified\|pending_upload\|pending_download\|conflict`; action `none\|get\|put\|ask\|wait`. The Wii stores `new_base_wii` when it isn't `-` |
 | `AUTH <console_id> <nonce_wii>` | `OK <nonce_pc> <proof_pc>`; `ERR 401` for an unknown (unpaired or revoked) console |
 | `AUTHOK <proof_wii>` | `OK`, after which every command is allowed; `ERR 401` and close on a wrong proof |

@@ -20,11 +20,26 @@ pub struct Ctx {
     pub pairing: Mutex<crate::pair::Pairing>,
     /// False in tests: secrets go to the app data file store only.
     pub use_keyring: bool,
+    pub cloud: Mutex<crate::cloud::worker::CloudStatus>,
+    /// Set to make the cloud worker run a pass now (after a PUT, connect or disconnect).
+    pub cloud_kick: std::sync::atomic::AtomicBool,
 }
 
 impl Ctx {
     pub fn new(dolphin: PathBuf, app_data: PathBuf, use_keyring: bool) -> Self {
-        Ctx { dolphin, app_data, put_lock: Mutex::new(()), pairing: Mutex::default(), use_keyring }
+        Ctx {
+            dolphin,
+            app_data,
+            put_lock: Mutex::new(()),
+            pairing: Mutex::default(),
+            use_keyring,
+            cloud: Mutex::default(),
+            cloud_kick: Default::default(),
+        }
+    }
+
+    pub fn cloud(&self) -> std::sync::MutexGuard<'_, crate::cloud::worker::CloudStatus> {
+        self.cloud.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn pairing(&self) -> std::sync::MutexGuard<'_, crate::pair::Pairing> {
@@ -146,7 +161,10 @@ fn run(cmd: Command, ctx: &Ctx, sess: &mut Session, r: &mut impl BufRead, w: &mu
             }
         }
         Command::Put { id, files, bytes, hash } => match put::put(ctx, r, &id, files, bytes, &hash) {
-            Ok(h) => write!(w, "OK {h}\n").map_err(io_err)?,
+            Ok(h) => {
+                ctx.cloud_kick.store(true, std::sync::atomic::Ordering::SeqCst); // upload it (§15.7)
+                write!(w, "OK {h}\n").map_err(io_err)?
+            }
             // The stream may be mid-frame, so a failed PUT always ends the session.
             Err(e) => {
                 write_err(w, &e).map_err(io_err)?;
@@ -154,14 +172,26 @@ fn run(cmd: Command, ctx: &Ctx, sess: &mut Session, r: &mut impl BufRead, w: &mu
             }
         },
         Command::Status => {
-            let l = crate::sync::check::status_line(&ctx.app_data).map_err(io_err)?;
+            let (global, last) = {
+                let c = ctx.cloud();
+                (c.global, c.last_sync.clone())
+            };
+            let l = crate::sync::check::status_line(&ctx.app_data, global.as_str(), last.as_deref()).map_err(io_err)?;
             write!(w, "{l}\n").map_err(io_err)?;
         }
         Command::Check { id, wii, base_wii } => {
             // put_lock also serializes state.txt updates
             let _guard = ctx.put_lock.lock().unwrap_or_else(|e| e.into_inner());
-            let l = crate::sync::check::check_line(&ctx.dolphin, &ctx.app_data, &id, wii.as_deref(), base_wii.as_deref())
-                .map_err(io_err)?;
+            let cloud = ctx.cloud().view(&id);
+            let l = crate::sync::check::check_line(
+                &ctx.dolphin,
+                &ctx.app_data,
+                &id,
+                wii.as_deref(),
+                base_wii.as_deref(),
+                cloud.as_view(),
+            )
+            .map_err(io_err)?;
             write!(w, "{l}\n").map_err(io_err)?;
         }
         Command::Pair1 { console_id, commit } => {

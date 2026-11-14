@@ -73,18 +73,14 @@ fn serve(dolphin: PathBuf) -> std::io::Result<()> {
         server::TCP_PORT,
         server::discovery::PORT
     );
-    // shortcut: a one-off check until the cloud worker (T25) keeps the state.
-    match cloud::auth::Session::load(&save::backup::app_data_dir(), true) {
-        _ if cloud::oauth_client().is_none() => {
-            println!("Google Drive: not available in this build (no OAuth client ID; see oauth.env.example)")
-        }
-        None => println!("Google Drive: not connected (type connect)"),
-        Some(s) => match cloud::drive::Drive::new(s).root() {
-            Ok(_) => println!("Google Drive: connected"),
-            Err(e) => println!("Google Drive: {e}"),
-        },
+    if cloud::oauth_client().is_none() {
+        println!("Google Drive: not available in this build (no OAuth client ID; see oauth.env.example)");
     }
     let ctx = std::sync::Arc::new(server::Ctx::new(dolphin, save::backup::app_data_dir(), true));
+    if cloud::oauth_client().is_some() {
+        let c = ctx.clone();
+        std::thread::spawn(move || cloud::worker::run(&c));
+    }
     let c = ctx.clone();
     std::thread::spawn(move || {
         if let Err(e) = server::serve_on(listener, c) {
@@ -120,9 +116,13 @@ fn serve(dolphin: PathBuf) -> std::io::Result<()> {
                 let known = pair::store::revoke(app_data, ctx.use_keyring, id)?;
                 println!("{}", if known { "Revoked." } else { "No such console." });
             }
-            ["connect"] => connect(app_data)?,
+            ["connect"] => {
+                connect(app_data)?;
+                ctx.cloud_kick.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
             ["disconnect"] => {
                 cloud::auth::disconnect(app_data, ctx.use_keyring)?;
+                ctx.cloud_kick.store(true, std::sync::atomic::Ordering::SeqCst);
                 println!("Disconnected from Google Drive.");
             }
             ["quit"] => return Ok(()),

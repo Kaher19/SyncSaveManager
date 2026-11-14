@@ -47,9 +47,9 @@ pub fn mode(app_data: &Path) -> io::Result<Mode> {
     Ok(Mode::parse(store::load(&app_data.join("settings.txt"))?.get("mode").map_or("", |s| s)))
 }
 
-/// `OK <mode> <cloud_state> <last_cloud_sync|->`. shortcut: cloud is always `disabled` until cloud-drive (Phase 6).
-pub fn status_line(app_data: &Path) -> io::Result<String> {
-    Ok(format!("OK {} disabled -", mode(app_data)?.as_str()))
+/// `OK <mode> <cloud_state> <last_cloud_sync|->`.
+pub fn status_line(app_data: &Path, cloud_state: &str, last_sync: Option<&str>) -> io::Result<String> {
+    Ok(format!("OK {} {cloud_state} {}", mode(app_data)?.as_str(), last_sync.unwrap_or("-")))
 }
 
 /// Runs the state function for one game and returns `OK <state> <action> <new_base_wii|->`.
@@ -60,6 +60,7 @@ pub fn check_line(
     id: &str,
     wii: Option<&str>,
     base_wii: Option<&str>,
+    cloud: CloudView,
 ) -> io::Result<String> {
     let pc = match dolphin::find(dolphin_dir, id) {
         Some(s) => Some(hash::summarize(&s.data_dir)?.hash),
@@ -71,7 +72,7 @@ pub fn check_line(
     let input = Input {
         wii,
         pc: pc.as_deref(),
-        cloud: CloudView::Disabled,
+        cloud,
         base_wii,
         base_cloud: st.get(&key).map(String::as_str),
     };

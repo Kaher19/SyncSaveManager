@@ -3,6 +3,7 @@
 pub mod auth;
 pub mod archive;
 pub mod drive;
+pub mod worker;
 
 /// The OAuth "Desktop app" client baked in at build time (see build.rs), if one was configured.
 /// Desktop clients use PKCE, so the secret isn't confidential (Google says so for installed apps);
