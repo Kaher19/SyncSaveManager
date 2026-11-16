@@ -334,9 +334,9 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 ### T25: Cloud as third replica, triggers and offline queue
 **Description:** Feed `h_cloud` into the T13 state function. Sync on Dolphin exit (process watch + debounced folder watch), on startup, after each PUT, and periodically. Queue uploads when offline, with backoff on quota errors.
 **Acceptance criteria:**
-- [ ] A changed save in Dolphin reaches Drive after Dolphin closes, without user action
-- [ ] Offline changes upload when the connection returns
-- [ ] Wii STATUS reports the global cloud state (§17.1)
+- [ ] A changed save in Dolphin reaches Drive after Dolphin closes, without user action — code done (process watch + 60 s rescan; no folder watcher, inotify is blind on /mnt under WSL); 👤 pending at Checkpoint 5. Note: under WSL Dolphin.exe isn't visible, so the "Dolphin running" guard can't protect downloads there
+- [x] Offline changes upload when the connection returns (no queue needed: base_cloud doesn't move until equality is seen; backoff 60 s → 30 min)
+- [x] Wii STATUS reports the global cloud state (§17.1)
 **Verification:** Checked at Checkpoint 5.
 **Dependencies:** T24, T14
 **Files:** `src/sync/{triggers,queue}.rs`, `src/cloud/drive.rs`
@@ -345,7 +345,7 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 ### T26: Optional encryption (can be deferred to V2)
 **Description:** Generate a key, store it in the keyring, export a recovery file, and encrypt zips before upload. Show a clear warning that losing the key loses the saves.
 **Acceptance criteria:**
-- [ ] Encrypted round trip works; Drive only holds ciphertext
+- [ ] Encrypted round trip works; Drive only holds ciphertext — **deferred to V2** (allowed by the plan; see SPEC-cloud-drive.md)
 - [ ] Restore works on a fresh install from the recovery file
 **Verification:** DT
 **Dependencies:** T24
