@@ -1,5 +1,6 @@
 //! LAN server: TCP sessions (docs/protocol.md) and UDP discovery.
 
+pub mod app;
 pub mod discovery;
 pub mod proto;
 pub mod put;
@@ -210,6 +211,17 @@ fn run(cmd: Command, ctx: &Ctx, sess: &mut Session, r: &mut impl BufRead, w: &mu
             let answer = ctx.pairing().wait(&id)?;
             write!(w, "OK {answer}\n").map_err(io_err)?;
         }
+        Command::AppInfo => match app::bundle(&ctx.app_data) {
+            Some(b) => write!(w, "OK {} {} {}\n", b.version, b.sha256, b.bytes.len()).map_err(io_err)?,
+            None => write!(w, "OK none\n").map_err(io_err)?,
+        },
+        Command::GetApp => match app::bundle(&ctx.app_data) {
+            Some(b) => {
+                write!(w, "OK {} {}\n", b.bytes.len(), b.sha256).map_err(io_err)?;
+                w.write_all(&b.bytes).map_err(io_err)?;
+            }
+            None => write_err(w, &err(404, "no Wii app bundled with the PC app")).map_err(io_err)?,
+        },
         Command::Bye => {
             write!(w, "OK\n").map_err(io_err)?;
             return Ok(false);
@@ -331,6 +343,21 @@ pub mod tests {
         assert_eq!(line(&mut r), "OK no_cloud none -");
         w.write_all(b"STATUS\n").unwrap();
         assert_eq!(line(&mut r), "OK automatic disabled -");
+
+        w.write_all(b"APPINFO\n").unwrap();
+        assert_eq!(line(&mut r), "OK none");
+        let dol = b"\x00\x01SSM-VERSION:0.0.2\x00code".to_vec();
+        let wii = root.join("appdata/wii");
+        std::fs::create_dir_all(&wii).unwrap();
+        std::fs::write(wii.join("boot.dol"), &dol).unwrap();
+        let sha = hash::sha256_hex(&dol);
+        w.write_all(b"APPINFO\n").unwrap();
+        assert_eq!(line(&mut r), format!("OK 0.0.2 {sha} {}", dol.len()));
+        w.write_all(b"GETAPP\n").unwrap();
+        assert_eq!(line(&mut r), format!("OK {} {sha}", dol.len()));
+        let mut got = vec![0u8; dol.len()];
+        r.read_exact(&mut got).unwrap();
+        assert_eq!(got, dol);
 
         w.write_all(b"BYE\n").unwrap();
         assert_eq!(line(&mut r), "OK");
