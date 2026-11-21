@@ -360,13 +360,13 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 
 ## Phase 7: wii-self-update + desktop-ui
 
-- [ ] Spec written and approved: `spec/SPEC-wii-self-update.md`, `spec/SPEC-desktop-ui.md`
+- [x] Spec written and approved: `spec/SPEC-wii-self-update.md`, `spec/SPEC-desktop-ui.md` (autonomous run, review at end)
 
 ### T27: Wii self-update with rollback
 **Description:** The discovery reply carries `app_version` and `app_sha256`. GETAPP downloads to `boot.dol.new`; the Wii verifies the SHA-256, keeps `boot.dol.bak`, replaces, and relaunches via HBC (§16.8).
 **Acceptance criteria:**
-- [ ] An update from a bundled newer `boot.dol` installs with one button
-- [ ] A bad hash leaves the current `boot.dol` untouched; `.bak` allows rollback
+- [ ] An update from a bundled newer `boot.dol` installs with one button — code done (button 2 on main; PC serves `<exe dir>/wii/boot.dol` or `<appdata>/wii/boot.dol`); 🎮 pending at Checkpoint 6
+- [x] A bad hash leaves the current `boot.dol` untouched; `.bak` allows rollback (full SHA-256 checked before the swap; parsing and version compare host-tested)
 **Verification:** WT (version compare and hash check); 🎮 at Checkpoint 6.
 **Dependencies:** T8, T21
 **Files:** `src/server/getapp.rs`, `source/net/update.cpp`, `source/ui/update_screen.cpp`
