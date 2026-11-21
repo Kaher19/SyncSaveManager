@@ -38,6 +38,7 @@ struct AppSnapshot
 	unsigned version = 0; // bumped on every change
 	Phase phase = Phase::Starting;
 	std::string pcName, pcIp, wiiIp, mode, cloud, code, message, consoleId;
+	std::string updateVersion; // newer Wii app offered by the PC, empty if none
 	bool offerIpPicker = false; // discovery failed a few rounds: show the D-pad IP picker
 	std::vector<GameRow> games;
 	std::vector<ConflictInfo> conflicts; // still waiting for the user (§16.6)

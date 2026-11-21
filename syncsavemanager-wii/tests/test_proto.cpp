@@ -76,6 +76,22 @@ static void testCheckStatus()
 	CHECK(parseStatusReply("automatic disabled -", st) && st.mode == "automatic" && st.cloud == "disabled");
 	CHECK(!parseStatusReply("sometimes disabled -", st));
 	CHECK(!parseStatusReply("automatic disabled", st));
+
+	AppInfo ai;
+	CHECK(parseAppInfo("none", ai) && !ai.present);
+	CHECK(parseAppInfo("0.0.2 " + H + " 1234", ai) && ai.present && ai.version == "0.0.2" && ai.size == 1234);
+	CHECK(!parseAppInfo("0.0.2 " + H + " 99999999", ai)); // over 16 MiB
+	CHECK(!parseAppInfo("0.0.2; " + H + " 12", ai));
+	CHECK(!parseAppInfo("0.0.2 " + H, ai));
+	uint64_t size;
+	std::string sha;
+	CHECK(parseGetApp("1234 " + H, size, sha) && size == 1234 && sha == H);
+	CHECK(!parseGetApp("0 " + H, size, sha));
+	CHECK(!parseGetApp("12 nothex", size, sha));
+	CHECK(compareVersions("0.0.10", "0.0.9") > 0);
+	CHECK(compareVersions("1.0", "1.0.0") == 0);
+	CHECK(compareVersions("0.1", "0.0.99") > 0);
+	CHECK(compareVersions("0.0.1", "0.0.2") < 0);
 }
 
 static void testState()

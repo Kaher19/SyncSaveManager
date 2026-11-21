@@ -157,3 +157,47 @@ bool parseHere(const std::string& datagram, int& tcpPort, std::string& host)
 	host = datagram.substr(p + 1, datagram.size() - p - 2);
 	return true;
 }
+
+static bool isVersion(const std::string& v)
+{
+	return !v.empty() && v.size() <= 32 && v.find_first_not_of("0123456789.") == std::string::npos;
+}
+
+bool parseAppInfo(const std::string& rest, AppInfo& out)
+{
+	out = AppInfo();
+	if (rest == "none")
+		return true;
+	size_t p = 0;
+	out.version = token(rest, p);
+	out.sha256 = token(rest, p);
+	if (!isVersion(out.version) || !isHash(out.sha256) || p >= rest.size())
+		return false;
+	out.present = number(rest, p, kMaxApp, out.size) && p == rest.size() && out.size > 0;
+	return out.present;
+}
+
+bool parseGetApp(const std::string& rest, uint64_t& size, std::string& sha256)
+{
+	size_t p = 0;
+	if (!number(rest, p, kMaxApp, size) || size == 0 || p >= rest.size() || rest[p] != ' ')
+		return false;
+	sha256 = rest.substr(p + 1);
+	return isHash(sha256);
+}
+
+int compareVersions(const std::string& a, const std::string& b)
+{
+	size_t i = 0, j = 0;
+	while (i < a.size() || j < b.size())
+	{
+		unsigned long x = strtoul(a.c_str() + i, nullptr, 10), y = strtoul(b.c_str() + j, nullptr, 10);
+		if (x != y)
+			return x < y ? -1 : 1;
+		i = a.find('.', i);
+		j = b.find('.', j);
+		i = i == std::string::npos ? a.size() : i + 1;
+		j = j == std::string::npos ? b.size() : j + 1;
+	}
+	return 0;
+}

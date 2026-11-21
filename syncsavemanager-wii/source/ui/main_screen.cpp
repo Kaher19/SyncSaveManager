@@ -57,6 +57,8 @@ void MainScreen::build(const AppSnapshot& s)
 		if (!line.empty())
 			addText(line, 14, kMuted, 36, 410);
 	}
+	if (!s.updateVersion.empty())
+		addText(TrFormat("Update available: %s  \xC2\xB7  2: install", s.updateVersion.c_str()), 14, kTurquoise, 36, 392);
 	if (!s.conflicts.empty())
 	{
 		GuiText* c = owned.make<GuiText>(TrFormat("1: resolve %d", (int)s.conflicts.size()).c_str(), 14, px(kCoral));

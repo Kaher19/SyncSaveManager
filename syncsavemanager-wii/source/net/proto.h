@@ -50,6 +50,20 @@ struct StatusReply
 };
 bool parseStatusReply(const std::string& rest, StatusReply& out);
 
+// APPINFO reply (after "OK "): "<version> <sha256> <size>" or "none" (present=false).
+struct AppInfo
+{
+	bool present = false;
+	std::string version, sha256;
+	uint64_t size = 0;
+};
+const uint64_t kMaxApp = 16 * 1024 * 1024;
+bool parseAppInfo(const std::string& rest, AppInfo& out);
+// GETAPP reply (after "OK "): "<size> <sha256>", then the bytes.
+bool parseGetApp(const std::string& rest, uint64_t& size, std::string& sha256);
+// Dotted versions compared as integers field by field ("0.0.10" > "0.0.9"); <0, 0, >0. Invalid parts count as 0.
+int compareVersions(const std::string& a, const std::string& b);
+
 // Discovery reply: "SYNCSAVEMANAGER_HERE v1 <tcp_port> <host>\n".
 bool parseHere(const std::string& datagram, int& tcpPort, std::string& host);
 

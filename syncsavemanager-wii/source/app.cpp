@@ -26,15 +26,26 @@
 #include "net/proto.h"
 #include "sync/runner.h"
 #include "sync/save.h"
+#include "sync/sha256.h"
 #include "sync/state_file.h"
+#include "version.h"
 
 static const char* kStatePath = "sd:/apps/syncsavemanager/state.txt";
+static const char* kDol = "sd:/apps/syncsavemanager/boot.dol";
+static const char* kDolNew = "sd:/apps/syncsavemanager/boot.dol.new";
+static const char* kDolBak = "sd:/apps/syncsavemanager/boot.dol.bak";
+// The PC reads the bundled boot.dol's version from this marker (spec/SPEC-wii-self-update.md).
+extern const char kVersionTag[];
+const char kVersionTag[] __attribute__((used)) = "SSM-VERSION:" SSM_VERSION;
+static const char* appVersion() { return kVersionTag + 12; }
+static AppInfo pcApp; // worker thread only
 static Thread worker;
 static std::atomic<bool> syncRequested(false);
 static std::atomic<bool> pairRequested(false);
 static std::atomic<bool> refreshRequested(false);
 static std::atomic<u32> manualIp(0);
 static std::atomic<bool> cancelRequested(false);
+static std::atomic<bool> updateRequested(false);
 static std::atomic<bool> nandWriting(false);
 static Mutex resolveMutex;
 static std::string resolveId; // conflict choice from the UI, empty when none
@@ -324,8 +335,13 @@ static void syncRun(u32 pc, int port, StateMap& state, bool act)
 		case Step::None: sum.upToDate++; break;
 		}
 	}
+	// Last, so a PC without APPINFO (ERR closes the session) can't break the run.
+	AppInfo ai;
+	bool newer = ask(c, "APPINFO", rest) && parseAppInfo(rest, ai) && ai.present && compareVersions(ai.version, appVersion()) > 0;
+	pcApp = newer ? ai : AppInfo();
 	c.sendLine("BYE");
 	publish([&](AppSnapshot& s) {
+		s.updateVersion = pcApp.version;
 		s.phase = Phase::Ready;
 		s.games = rows;
 		s.conflicts = conflicts;
@@ -379,6 +395,59 @@ static void resolve(u32 pc, int port, StateMap& state, const std::string& id, bo
 				g.hash = hash;
 			}
 	});
+}
+
+// GETAPP into boot.dol.new, verify, keep boot.dol.bak, swap (spec/SPEC-wii-self-update.md).
+static std::string installUpdate(u32 pc, int port, StateMap& state)
+{
+	Connection c;
+	std::string rest, sha;
+	uint64_t size = 0;
+	if (!pcApp.present)
+		return "No update is available.";
+	if (!openSession(c, pc, port, state) || !ask(c, "GETAPP", rest) || !parseGetApp(rest, size, sha))
+		return "Could not get the update from the PC.";
+	if (size != pcApp.size || sha != pcApp.sha256)
+		return "The PC sent a different update than it announced.";
+	FILE* f = fopen(kDolNew, "wb");
+	if (!f)
+		return "Could not write to the SD card.";
+	Sha256 h;
+	static uint8_t buf[16 * 1024];
+	bool ok = true;
+	for (uint64_t left = size; left > 0 && ok;)
+	{
+		size_t n = left < sizeof(buf) ? (size_t)left : sizeof(buf);
+		ok = c.readExact(buf, n) && fwrite(buf, 1, n, f) == n;
+		h.update(buf, n);
+		left -= n;
+	}
+	ok = fclose(f) == 0 && ok;
+	c.sendLine("BYE");
+	uint8_t digest[32];
+	h.finish(digest);
+	if (!ok || toHex(digest, 32) != sha)
+	{
+		remove(kDolNew);
+		return "The update arrived damaged. Nothing was changed.";
+	}
+	remove(kDolBak);
+	FILE* cur = fopen(kDol, "rb");
+	bool hadDol = cur != nullptr;
+	if (cur)
+		fclose(cur);
+	if (hadDol && rename(kDol, kDolBak) != 0)
+	{
+		remove(kDolNew);
+		return "Could not replace the app on the SD card. Nothing was changed.";
+	}
+	if (rename(kDolNew, kDol) != 0)
+	{
+		if (hadDol)
+			rename(kDolBak, kDol);
+		return "Could not replace the app on the SD card. Nothing was changed.";
+	}
+	return "";
 }
 
 // Finds the PC: last IP + broadcast every 2 s; a manual IP from the picker is tried first.
@@ -475,6 +544,20 @@ static void* run(void*)
 			syncRun(pc, port, state, true);
 		else if (refreshRequested.exchange(false))
 			syncRun(pc, port, state, false);
+		else if (updateRequested.exchange(false))
+		{
+			say(Phase::Syncing, Tr("Installing the update... do not turn off the Wii."));
+			std::string e = installUpdate(pc, port, state);
+			std::string v = pcApp.version;
+			publish([&](AppSnapshot& s) {
+				s.phase = Phase::Ready;
+				s.message = e.empty() ? TrFormat("Updated to %s. Press HOME and open SyncSaveManager again.", v.c_str()) : Tr(e.c_str());
+				if (e.empty())
+					s.updateVersion.clear();
+			});
+			if (e.empty())
+				pcApp = AppInfo();
+		}
 		else
 		{
 			std::string id;
@@ -510,6 +593,11 @@ void appRequestSync()
 void appRequestRefresh()
 {
 	refreshRequested = true;
+}
+
+void appRequestUpdate()
+{
+	updateRequested = true;
 }
 
 void appRequestCancel()

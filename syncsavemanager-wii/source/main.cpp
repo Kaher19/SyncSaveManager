@@ -94,6 +94,8 @@ int main(int, char**)
 		AppSnapshot snap = snapshot();
 		if ((b & INPUT_BTN_2) && snap.phase == Phase::Unpaired)
 			appRequestPair();
+		else if ((b & INPUT_BTN_2) && snap.phase == Phase::Ready && !snap.updateVersion.empty() && uiMode == UiMode::Auto)
+			appRequestUpdate();
 		if (snap.summaryId != rumbledFor && (snap.summary.conflicts || snap.summary.errors))
 		{
 			rumbledFor = snap.summaryId;
