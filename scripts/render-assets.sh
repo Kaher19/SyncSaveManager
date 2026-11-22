@@ -22,3 +22,15 @@ echo "Desktop icons (simplified mark below 48 px):"
 mkdir -p syncsavemanager-desktop/assets/icons
 for n in 16 24 32; do render assets/brand/mark-small.svg "syncsavemanager-desktop/assets/icons/icon-$n.png" $n $n; done
 for n in 48 64 128 256; do render assets/brand/mark.svg "syncsavemanager-desktop/assets/icons/icon-$n.png" $n $n; done
+
+echo "Desktop state glyphs (48 px; indigo variants for light backgrounds):"
+mkdir -p syncsavemanager-desktop/assets/states
+TMP=$(mktemp -d)
+for s in up-to-date pending-upload pending-download conflict unverified no-cloud; do
+	render "assets/icons/state-$s.svg" "syncsavemanager-desktop/assets/states/$s.png" 48 48
+done
+for s in pending-upload pending-download; do
+	sed 's/#7C85D5/#5560C9/g' "assets/icons/state-$s.svg" > "$TMP/$s.svg" # indigo-light -> indigo
+	render "$TMP/$s.svg" "syncsavemanager-desktop/assets/states/$s-light.png" 48 48
+done
+rm -r "$TMP"
