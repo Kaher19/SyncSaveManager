@@ -136,6 +136,23 @@ impl Drive {
         self.create_folder(id, Some(&root), serde_json::json!({ "ssm": "game", "game_id": id }))
     }
 
+    /// The signed-in account's email (for the PC window).
+    pub fn email(&mut self) -> Result<String, CloudError> {
+        #[derive(serde::Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct User {
+            email_address: String,
+        }
+        #[derive(serde::Deserialize)]
+        struct About {
+            user: User,
+        }
+        let a: About = self
+            .send(|h| h.get("https://www.googleapis.com/drive/v3/about").query(&[("fields", "user(emailAddress)")]))?
+            .json()?;
+        Ok(a.user.email_address)
+    }
+
     /// Every save in the cloud by ID4, from one listing (§15.4).
     pub fn saves(&mut self) -> Result<HashMap<String, CloudSave>, CloudError> {
         let mut out = HashMap::new();

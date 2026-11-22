@@ -1,0 +1,117 @@
+//! English/Spanish strings for the window (spec/SPEC-desktop-ui.md, "Strings").
+
+use std::sync::OnceLock;
+
+fn spanish() -> bool {
+    static ES: OnceLock<bool> = OnceLock::new();
+    *ES.get_or_init(|| {
+        #[cfg(windows)]
+        {
+            #[link(name = "kernel32")]
+            unsafe extern "system" {
+                fn GetUserDefaultUILanguage() -> u16;
+            }
+            // SAFETY: no arguments, no side effects.
+            (unsafe { GetUserDefaultUILanguage() } & 0x3ff) == 0x0a // LANG_SPANISH
+        }
+        #[cfg(not(windows))]
+        {
+            is_spanish_locale(["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|k| std::env::var(k).ok()).find(|v| !v.is_empty()).as_deref())
+        }
+    })
+}
+
+#[cfg_attr(windows, allow(dead_code))]
+pub fn is_spanish_locale(locale: Option<&str>) -> bool {
+    locale.is_some_and(|l| l.starts_with("es"))
+}
+
+/// The UI text for an English msgid (the msgid itself when there's no Spanish).
+pub fn tr(en: &'static str) -> &'static str {
+    if !spanish() {
+        return en;
+    }
+    match en {
+        "Up to date" => "Al día",
+        "Pending upload" => "Pendiente de subir",
+        "Pending download" => "Pendiente de bajar",
+        "Conflict" => "Conflicto",
+        "Unverified" => "No verificado",
+        "No cloud" => "Sin nube",
+        "Cloud" => "Nube",
+        "Active" => "Activa",
+        "Off" => "Desactivada",
+        "Signed out" => "Sin sesión",
+        "Offline" => "Sin conexión",
+        "Error" => "Error",
+        "Mode" => "Modo",
+        "Automatic" => "Automático",
+        "Ask first" => "Preguntar",
+        "Backup only" => "Solo respaldar",
+        "Last sync" => "Última sincronización",
+        "never" => "nunca",
+        "just now" => "ahora mismo",
+        "%d min ago" => "hace %d min",
+        "%d h ago" => "hace %d h",
+        "%d days ago" => "hace %d días",
+        "Game" => "Juego",
+        "State" => "Estado",
+        "Wii (last check)" => "Wii (última revisión)",
+        "No saves yet in Dolphin or Google Drive." => "Aún no hay partidas en Dolphin ni en Google Drive.",
+        "Dolphin's save folder was not found." => "No se encontró la carpeta de partidas de Dolphin.",
+        "Start SyncSaveManager with --dolphin-dir <folder>." => "Inicia SyncSaveManager con --dolphin-dir <carpeta>.",
+        "Could not start: %s" => "No se pudo iniciar: %s",
+        "Open" => "Abrir",
+        "Quit" => "Salir",
+        _ => en,
+    }
+}
+
+/// `tr` for msgids with one `%d` or `%s`.
+pub fn trf(en: &'static str, arg: impl std::fmt::Display) -> String {
+    let t = tr(en);
+    t.replacen("%d", &arg.to_string(), 1).replacen("%s", &arg.to_string(), 1)
+}
+
+/// "5 min ago" from two UNIX times.
+pub fn ago(now: u64, then: u64) -> String {
+    let m = now.saturating_sub(then) / 60;
+    match m {
+        0 => tr("just now").into(),
+        1..=59 => trf("%d min ago", m),
+        60..=2879 => trf("%d h ago", m / 60),
+        _ => trf("%d days ago", m / 1440),
+    }
+}
+
+/// Seconds since 1970 for a `YYYYMMDD-HHMMSS` UTC timestamp (backup::timestamp's format).
+pub fn parse_timestamp(ts: &str) -> Option<u64> {
+    let n = |r: std::ops::Range<usize>| ts.get(r)?.parse::<i64>().ok();
+    let (y, mo, d) = (n(0..4)?, n(4..6)?, n(6..8)?);
+    let (h, mi, s) = (n(9..11)?, n(11..13)?, n(13..15)?);
+    // days-from-civil (Howard Hinnant), the inverse of backup::timestamp
+    let y = if mo <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if mo > 2 { mo - 3 } else { mo + 9 }) + 2) / 5 + d - 1;
+    let days = era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468;
+    u64::try_from(days * 86_400 + h * 3600 + mi * 60 + s).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn time_and_locale() {
+        for secs in [0u64, 951_782_400, 1_796_563_502] {
+            assert_eq!(parse_timestamp(&crate::save::backup::timestamp(secs)), Some(secs));
+        }
+        assert_eq!(parse_timestamp("garbage"), None);
+        let base = 1_000_000;
+        assert!(ago(base + 30, base).contains(tr("just now")));
+        assert!(ago(base + 5 * 60, base).contains('5'));
+        assert!(ago(base + 3 * 3600, base).contains('3'));
+        assert!(is_spanish_locale(Some("es_MX.UTF-8")) && !is_spanish_locale(Some("en_US.UTF-8")) && !is_spanish_locale(None));
+    }
+}

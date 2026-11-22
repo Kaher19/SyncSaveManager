@@ -4,8 +4,10 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+eframe = { version = "0.38.0", default-features = false, features = ["glow", "wayland", "x11", "default_fonts"] }
 getrandom = "0.4.3"
 hmac = "0.13.0"
+image = { version = "0.25", default-features = false, features = ["png"] }
 keyring = { version = "4.2.0", features = ["apple-native-keyring-store"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "rustls", "json", "form", "query"] }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -14,3 +16,6 @@ sha2 = "0.11.3"
 sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
 x25519-dalek = { version = "3.0.0", features = ["static_secrets"] }
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tray-icon = "0.28.0"

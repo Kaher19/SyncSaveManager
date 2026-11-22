@@ -24,6 +24,8 @@ pub struct Ctx {
     pub cloud: Mutex<crate::cloud::worker::CloudStatus>,
     /// Set to make the cloud worker run a pass now (after a PUT, connect or disconnect).
     pub cloud_kick: std::sync::atomic::AtomicBool,
+    /// The state each game got in the last CHECK from a Wii this session (shown by the window).
+    pub last_wii: Mutex<std::collections::HashMap<String, String>>,
 }
 
 impl Ctx {
@@ -36,6 +38,7 @@ impl Ctx {
             use_keyring,
             cloud: Mutex::default(),
             cloud_kick: Default::default(),
+            last_wii: Mutex::default(),
         }
     }
 
@@ -193,6 +196,9 @@ fn run(cmd: Command, ctx: &Ctx, sess: &mut Session, r: &mut impl BufRead, w: &mu
                 cloud.as_view(),
             )
             .map_err(io_err)?;
+            if let Some(state) = l.split(' ').nth(1) {
+                ctx.last_wii.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), state.to_string());
+            }
             write!(w, "{l}\n").map_err(io_err)?;
         }
         Command::Pair1 { console_id, commit } => {

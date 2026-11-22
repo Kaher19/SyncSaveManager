@@ -42,6 +42,8 @@ pub struct CloudStatus {
     pub saves: HashMap<String, CloudSave>,
     /// `YYYYMMDD-HHMMSS` UTC of the last pass that finished.
     pub last_sync: Option<String>,
+    /// The Google account, for the PC window only (never sent to the Wii).
+    pub account: Option<String>,
 }
 
 impl CloudStatus {
@@ -107,6 +109,10 @@ fn pc_hash(ctx: &Ctx, id: &str) -> Result<Option<String>, CloudError> {
 
 /// One PC ↔ cloud pass over every game the PC or the cloud has.
 fn pass(ctx: &Ctx, drive: &mut Drive) -> Result<(), CloudError> {
+    if ctx.cloud().account.is_none() {
+        let email = drive.email().ok();
+        ctx.cloud().account = email;
+    }
     let saves = drive.saves()?;
     let mut ids: BTreeSet<String> = saves.keys().cloned().collect();
     ids.extend(dolphin::saves(&ctx.dolphin).map_err(other)?.into_iter().map(|s| s.id));
@@ -228,6 +234,7 @@ pub fn run(ctx: &Ctx) {
                 }
                 set_global(ctx, g);
                 if g == Global::NoSession {
+                    ctx.cloud().account = None;
                     drive = None; // stays signed out until `connect` kicks the worker
                     interval = Duration::from_secs(1800);
                 } else {

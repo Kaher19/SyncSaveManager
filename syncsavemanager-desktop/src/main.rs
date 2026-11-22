@@ -3,12 +3,13 @@ mod pair;
 mod save;
 mod server;
 mod sync;
+mod ui;
 
 use std::net::UdpSocket;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: syncsavemanager-desktop <list|serve|listen|connect|disconnect|cloud list|cloud push ID|cloud pull ID> [--dolphin-dir DIR]";
+const USAGE: &str = "usage: syncsavemanager-desktop [list|serve|listen|connect|disconnect|cloud list|cloud push ID|cloud pull ID] (no command: open the window) [--dolphin-dir DIR]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -24,6 +25,7 @@ fn main() -> ExitCode {
         Some("cloud") => dolphin_dir(dolphin_override.clone()).and_then(|d| cloud_cmd(&d, &args[1..])),
         Some("serve") => dolphin_dir(dolphin_override).and_then(serve),
         Some("listen") => listen(),
+        None | Some("--dolphin-dir") => ui::run(dolphin_dir(dolphin_override)),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);
@@ -59,7 +61,8 @@ fn list(user: &std::path::Path) -> std::io::Result<()> {
 }
 
 /// Runs the LAN server until killed.
-fn serve(dolphin: PathBuf) -> std::io::Result<()> {
+/// Starts discovery, the TCP server and the cloud worker; shared by `serve` and the window.
+pub fn start_services(dolphin: PathBuf) -> std::io::Result<std::sync::Arc<server::Ctx>> {
     let udp = UdpSocket::bind(("0.0.0.0", server::discovery::PORT))?;
     std::thread::spawn(|| {
         if let Err(e) = server::discovery::run(udp, server::TCP_PORT) {
@@ -88,6 +91,11 @@ fn serve(dolphin: PathBuf) -> std::io::Result<()> {
             std::process::exit(1);
         }
     });
+    Ok(ctx)
+}
+
+fn serve(dolphin: PathBuf) -> std::io::Result<()> {
+    let ctx = start_services(dolphin)?;
     println!("{CONSOLE_HELP}");
     for line in std::io::stdin().lines() {
         let line = line?;
