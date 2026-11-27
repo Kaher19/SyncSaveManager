@@ -17,7 +17,7 @@ Deviation for review: the doc puts `app_version`/`app_sha256` in the discovery r
 - `GETAPP` → `OK <size> <sha256>\n` followed by exactly `<size>` raw bytes; `ERR 404` when nothing is bundled.
 
 ## Wii flow
-1. After `STATUS` in each sync run, the Wii sends `APPINFO` and publishes `updateVersion` in the snapshot when the PC's version is newer than `SSM_VERSION`.
+1. At the end of each sync run (after the CHECKs, so an older PC that answers `ERR` can't break the run), the Wii sends `APPINFO` and publishes `updateVersion` in the snapshot when the PC's version is newer than `SSM_VERSION`.
 2. The main screen shows "Update available: <version>  ·  2: install". Button 2 on the main screen requests the update (no automatic install in V1).
 3. The worker sends `GETAPP`, streams the bytes to `sd:/apps/syncsavemanager/boot.dol.new` while hashing, and compares the SHA-256 with both `GETAPP`'s and `APPINFO`'s. On any mismatch or short read, it deletes `boot.dol.new` and leaves `boot.dol` alone.
 4. Swap: delete the old `boot.dol.bak`, rename `boot.dol` → `boot.dol.bak`, rename `boot.dol.new` → `boot.dol`. If the second rename fails, rename `.bak` back.
