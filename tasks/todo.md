@@ -385,8 +385,8 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 ### T29: Desktop actions
 **Description:** One-click actions: Allow new console (+ Approve the comparison code), Connect Google Drive, mode switch, revoke console, and resolve a conflict from the PC (with backup).
 **Acceptance criteria:**
-- [ ] Every intervention in §16 can be done with clicks only
-- [ ] Mode changes are reflected on the Wii after Refresh
+- [x] Every intervention in §16 can be done with clicks only (Allow new console + Approve/Reject dialog with the code, Connect/Disconnect Google Drive, mode, Revoke, Keep PC / Keep cloud for PC↔cloud conflicts; Wii↔PC conflicts stay on the Wii by design)
+- [x] Mode changes are reflected on the Wii after Refresh (STATUS reads settings.txt on every call) — 👤/🎮 confirm
 **Verification:** Manual.
 **Dependencies:** T28, T16
 **Files:** `src/ui/{actions,pair_dialog,conflict_dialog}.rs`
