@@ -107,8 +107,9 @@ impl Pairing {
         }
     }
 
+    /// The attempt waiting for the user's decision: (console_id, code).
     pub fn pending_code(&self) -> Option<(String, String)> {
-        let a = self.attempt.as_ref()?;
+        let a = self.attempt.as_ref().filter(|a| a.approved.is_none() && self.is_open())?;
         Some((a.console_id.clone(), a.code.clone()?))
     }
 }

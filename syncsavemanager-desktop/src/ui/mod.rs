@@ -105,7 +105,20 @@ fn visuals(dark: bool) -> egui::Visuals {
     v.override_text_color = Some(fg);
     v.hyperlink_color = accent;
     v.selection.bg_fill = theme::INDIGO;
-    v.widgets.hovered.bg_stroke.color = accent;
+    // Secondary buttons (design system): outlined, no gray fills.
+    let outline = if dark { theme::INDIGO_LIGHT } else { theme::INDIGO };
+    for (w, stroke) in [
+        (&mut v.widgets.inactive, outline),
+        (&mut v.widgets.hovered, accent),
+        (&mut v.widgets.active, accent),
+        (&mut v.widgets.open, accent),
+    ] {
+        w.bg_fill = bg;
+        w.weak_bg_fill = bg;
+        w.bg_stroke = egui::Stroke::new(1.0, stroke);
+        w.fg_stroke.color = fg;
+    }
+    v.widgets.noninteractive.bg_stroke.color = outline.gamma_multiply(0.5);
     v
 }
 
@@ -131,9 +144,124 @@ struct Gui {
     mark: TextureHandle,
     hide_on_close: bool,
     frames: u32,
+    /// Result of the last background action, shown at the bottom.
+    notice: Arc<Mutex<String>>,
+    busy: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Gui {
+    /// Runs a slow action (browser sign-in, transfers) off the UI thread; its message goes to the notice line.
+    fn spawn(&self, ectx: &egui::Context, f: impl FnOnce() -> String + Send + 'static) {
+        use std::sync::atomic::Ordering;
+        if self.busy.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let (notice, busy, ectx) = (self.notice.clone(), self.busy.clone(), ectx.clone());
+        std::thread::spawn(move || {
+            let msg = f();
+            *notice.lock().unwrap_or_else(|e| e.into_inner()) = msg;
+            busy.store(false, Ordering::SeqCst);
+            ectx.request_repaint();
+        });
+    }
+
+    fn set_notice(&self, msg: impl Into<String>) {
+        *self.notice.lock().unwrap_or_else(|e| e.into_inner()) = msg.into();
+    }
+
+    /// Allow new console, Google Drive, mode (§16.2, §16.7).
+    fn actions(&self, ui: &mut egui::Ui, ctx: &Arc<Ctx>) {
+        let busy = self.busy.load(std::sync::atomic::Ordering::SeqCst);
+        ui.horizontal(|ui| {
+            if ctx.pairing().is_open() {
+                ui.label(RichText::new(tr("Waiting for a Wii: press 2 on it to pair.")).color(theme::MUTED));
+            } else if ui.button(tr("Allow new console")).clicked() {
+                ctx.pairing().open();
+            }
+            let global = ctx.cloud().global;
+            if crate::cloud::oauth_client().is_some() {
+                if global == Global::Disabled || global == Global::NoSession {
+                    if ui.add_enabled(!busy, egui::Button::new(tr("Connect Google Drive"))).clicked() {
+                        self.set_notice(tr("Finish signing in in your browser..."));
+                        let c = ctx.clone();
+                        self.spawn(ui.ctx(), move || {
+                            let r = crate::cloud::auth::connect(&c.app_data, c.use_keyring).and_then(|s| crate::cloud::drive::Drive::new(s).root());
+                            c.cloud_kick.store(true, std::sync::atomic::Ordering::SeqCst);
+                            match r {
+                                Ok(_) => tr("Connected to Google Drive.").to_string(),
+                                Err(e) => format!("Google Drive: {e}"),
+                            }
+                        });
+                    }
+                } else if ui.add_enabled(!busy, egui::Button::new(tr("Disconnect Google Drive"))).clicked() {
+                    let r = crate::cloud::auth::disconnect(&ctx.app_data, ctx.use_keyring);
+                    ctx.cloud().account = None;
+                    ctx.cloud_kick.store(true, std::sync::atomic::Ordering::SeqCst);
+                    self.set_notice(match r {
+                        Ok(()) => tr("Disconnected from Google Drive.").to_string(),
+                        Err(e) => e.to_string(),
+                    });
+                }
+            }
+            let current = mode(&ctx.app_data).unwrap_or(Mode::Automatic);
+            let mut chosen = current;
+            egui::ComboBox::from_id_salt("mode").selected_text(tr(mode_label(current))).show_ui(ui, |ui| {
+                for m in [Mode::Automatic, Mode::Ask, Mode::BackupOnly] {
+                    ui.selectable_value(&mut chosen, m, tr(mode_label(m)));
+                }
+            });
+            if chosen != current
+                && let Err(e) = crate::sync::check::set_mode(&ctx.app_data, chosen)
+            {
+                self.set_notice(e.to_string());
+            }
+        });
+    }
+
+    /// The comparison-code dialog while a Wii waits for approval (§16.3).
+    fn pair_dialog(&self, ectx: &egui::Context, ctx: &Arc<Ctx>) {
+        let Some((id, code)) = ctx.pairing().pending_code() else { return };
+        egui::Window::new(tr("Pair this Wii?"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ectx, |ui| {
+                ui.label(crate::pair::console_name(&id));
+                ui.label(tr("Check that the Wii shows the same code:"));
+                ui.label(RichText::new(&code).size(40.0).strong().monospace());
+                ui.horizontal(|ui| {
+                    let approve = ui.button(RichText::new(tr("Approve")).strong()).clicked();
+                    let reject = ui.button(tr("Reject")).clicked();
+                    if approve || reject {
+                        self.set_notice(match ctx.decide_pairing(approve) {
+                            Ok(Some(name)) => trf("%s paired.", name),
+                            Ok(None) => tr("Rejected.").to_string(),
+                            Err(e) => e.to_string(),
+                        });
+                    }
+                });
+            });
+    }
+
+    /// Paired consoles with Revoke.
+    fn consoles(&self, ui: &mut egui::Ui, ctx: &Arc<Ctx>) {
+        let list = crate::pair::store::consoles(&ctx.app_data).unwrap_or_default();
+        egui::CollapsingHeader::new(trf("Consoles (%d)", list.len())).show(ui, |ui| {
+            for (id, name) in list {
+                ui.horizontal(|ui| {
+                    ui.label(format!("{name}  ({id})"));
+                    if ui.button(tr("Revoke")).clicked() {
+                        let r = crate::pair::store::revoke(&ctx.app_data, ctx.use_keyring, &id);
+                        self.set_notice(match r {
+                            Ok(_) => trf("%s can no longer sync.", name),
+                            Err(e) => e.to_string(),
+                        });
+                    }
+                });
+            }
+        });
+    }
+
     /// `SSM_SCREENSHOT=<file.png>`: save the window after it settles, then exit (for checking the UI).
     fn debug_screenshot(&mut self, ectx: &egui::Context) {
         let Ok(path) = std::env::var("SSM_SCREENSHOT") else { return };
@@ -218,9 +346,24 @@ impl eframe::App for Gui {
                     line += &format!("  ·  {a}");
                 }
                 ui.label(RichText::new(line).color(muted));
+                ui.add_space(4.0);
+                self.actions(ui, ctx);
             }
             ui.add_space(6.0);
         });
+
+        if let Screen::Running { ctx, .. } = &self.screen {
+            self.pair_dialog(&ectx, ctx);
+            egui::Panel::bottom("notice").show(ui, |ui| {
+                ui.add_space(4.0);
+                self.consoles(ui, ctx);
+                let n = self.notice.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                if !n.is_empty() {
+                    ui.label(RichText::new(n).color(muted));
+                }
+                ui.add_space(4.0);
+            });
+        }
 
         egui::CentralPanel::default().show(ui, |ui| match &self.screen {
             Screen::Failed(msg) => {
@@ -233,11 +376,12 @@ impl eframe::App for Gui {
                     return;
                 }
                 egui::ScrollArea::vertical().show(ui, |ui| {
-                    egui::Grid::new("games").num_columns(4).spacing([24.0, 10.0]).striped(false).show(ui, |ui| {
+                    egui::Grid::new("games").num_columns(5).spacing([24.0, 10.0]).striped(false).show(ui, |ui| {
                         ui.label(RichText::new(tr("State")).color(muted));
                         ui.label(RichText::new(tr("Game")).color(muted));
                         ui.label(RichText::new("SHA-256").color(muted));
                         ui.label(RichText::new(tr("Wii (last check)")).color(muted));
+                        ui.label("");
                         ui.end_row();
                         for r in rows.iter() {
                             let (label, color) = style(r.state, dark);
@@ -259,6 +403,23 @@ impl eframe::App for Gui {
                                 None => {
                                     ui.label(RichText::new("—").color(muted));
                                 }
+                            }
+                            if r.state == State::Conflict {
+                                let busy = self.busy.load(std::sync::atomic::Ordering::SeqCst);
+                                ui.horizontal(|ui| {
+                                    // Destructive (overwrites one side): coral, per the design system.
+                                    let keep_pc = ui.add_enabled(!busy, egui::Button::new(RichText::new(tr("Keep PC")).color(theme::CORAL))).clicked();
+                                    let keep_cloud = ui.add_enabled(!busy, egui::Button::new(RichText::new(tr("Keep cloud")).color(theme::CORAL))).clicked();
+                                    if (keep_pc || keep_cloud) && let Screen::Running { ctx, .. } = &self.screen {
+                                        let (c, id) = (ctx.clone(), r.id.clone());
+                                        self.spawn(ui.ctx(), move || match crate::cloud::worker::resolve(&c, &id, keep_pc) {
+                                            Ok(()) => trf("%s resolved; the replaced copy was backed up.", id),
+                                            Err(e) => format!("{id}: {e}"),
+                                        });
+                                    }
+                                });
+                            } else {
+                                ui.label("");
                             }
                             ui.end_row();
                         }
@@ -306,7 +467,7 @@ pub fn run(dolphin: std::io::Result<PathBuf>) -> std::io::Result<()> {
             let hide_on_close = tray::install(e.clone());
             #[cfg(not(any(windows, target_os = "macos")))]
             let hide_on_close = false;
-            Ok(Box::new(Gui { screen, glyphs, mark, hide_on_close, frames: 0 }))
+            Ok(Box::new(Gui { screen, glyphs, mark, hide_on_close, frames: 0, notice: Default::default(), busy: Default::default() }))
         }),
     )
     .map_err(|e| std::io::Error::other(e.to_string()))

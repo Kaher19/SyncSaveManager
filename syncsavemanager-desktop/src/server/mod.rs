@@ -46,6 +46,14 @@ impl Ctx {
         self.cloud.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Approves or rejects the waiting pairing attempt; on approval stores the console. Returns its name.
+    pub fn decide_pairing(&self, approve: bool) -> io::Result<Option<String>> {
+        let Some(a) = self.pairing().decide(approve) else { return Ok(None) };
+        let name = crate::pair::console_name(&a.console_id);
+        crate::pair::store::save(&self.app_data, self.use_keyring, &a.console_id, &name, &a.secret)?;
+        Ok(Some(name))
+    }
+
     pub fn pairing(&self) -> std::sync::MutexGuard<'_, crate::pair::Pairing> {
         self.pairing.lock().unwrap_or_else(|e| e.into_inner())
     }

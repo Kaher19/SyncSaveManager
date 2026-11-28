@@ -174,6 +174,28 @@ fn pass(ctx: &Ctx, drive: &mut Drive) -> Result<(), CloudError> {
     Ok(())
 }
 
+/// The user's choice for a PC <-> cloud conflict (desktop-ui): keep the PC's copy (upload over the
+/// cloud) or the cloud's (back up, then install into Dolphin). The worker then sets the base.
+pub fn resolve(ctx: &Ctx, id: &str, keep_pc: bool) -> Result<(), CloudError> {
+    let session = Session::load(&ctx.app_data, ctx.use_keyring).ok_or(CloudError::NoSession)?;
+    let mut drive = Drive::new(session);
+    let saves = drive.saves()?;
+    let _guard = ctx.put_lock.lock().unwrap_or_else(|e| e.into_inner());
+    if keep_pc {
+        let s = dolphin::find(&ctx.dolphin, id).ok_or_else(|| other("no save in Dolphin"))?;
+        let mut files = hash::read_save(&s.data_dir).map_err(other)?;
+        drive.upload_save(id, &mut files, saves.get(id))?;
+    } else {
+        if backup::dolphin_running() {
+            return Err(other("Dolphin is running; close it first"));
+        }
+        let files = drive.download_save(saves.get(id).ok_or_else(|| other("not in the cloud"))?)?;
+        crate::server::put::install(&ctx.dolphin, &ctx.app_data, id, &files).map_err(other)?;
+    }
+    ctx.cloud_kick.store(true, Ordering::SeqCst);
+    Ok(())
+}
+
 fn set_global(ctx: &Ctx, g: Global) {
     let mut s = ctx.cloud();
     if s.global != g {

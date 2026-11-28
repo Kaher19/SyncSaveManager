@@ -47,6 +47,13 @@ pub fn mode(app_data: &Path) -> io::Result<Mode> {
     Ok(Mode::parse(store::load(&app_data.join("settings.txt"))?.get("mode").map_or("", |s| s)))
 }
 
+pub fn set_mode(app_data: &Path, m: Mode) -> io::Result<()> {
+    let path = app_data.join("settings.txt");
+    let mut s = store::load(&path)?;
+    s.insert("mode".into(), m.as_str().into());
+    store::save(&path, &s)
+}
+
 /// `OK <mode> <cloud_state> <last_cloud_sync|->`.
 pub fn status_line(app_data: &Path, cloud_state: &str, last_sync: Option<&str>) -> io::Result<String> {
     Ok(format!("OK {} {cloud_state} {}", mode(app_data)?.as_str(), last_sync.unwrap_or("-")))

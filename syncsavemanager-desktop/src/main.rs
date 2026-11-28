@@ -106,12 +106,8 @@ fn serve(dolphin: PathBuf) -> std::io::Result<()> {
                 ctx.pairing().open();
                 println!("Pairing open for {} s: choose \"Pair\" on the Wii.", pair::WINDOW.as_secs());
             }
-            [w @ ("approve" | "reject")] => match ctx.pairing().decide(*w == "approve") {
-                Some(a) => {
-                    let name = pair::console_name(&a.console_id);
-                    pair::store::save(app_data, ctx.use_keyring, &a.console_id, &name, &a.secret)?;
-                    println!("{name} paired.");
-                }
+            [w @ ("approve" | "reject")] => match ctx.decide_pairing(*w == "approve")? {
+                Some(name) => println!("{name} paired."),
                 None if *w == "reject" => println!("Rejected."),
                 None => println!("No pairing request is waiting (or the window closed)."),
             },
