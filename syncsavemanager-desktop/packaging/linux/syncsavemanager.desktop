@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=SyncSaveManager
+Comment=Sync your saves between your console, Dolphin and Google Drive
+Comment[es]=Sincroniza tus partidas entre tu consola, Dolphin y Google Drive
+Exec=syncsavemanager-desktop
+Icon=syncsavemanager
+Terminal=false
+Categories=Utility;Game;

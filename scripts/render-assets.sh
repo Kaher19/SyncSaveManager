@@ -21,7 +21,7 @@ render assets/brand/mark.svg syncsavemanager-wii/data/mark.png 40 40
 echo "Desktop icons (simplified mark below 48 px):"
 mkdir -p syncsavemanager-desktop/assets/icons
 for n in 16 24 32; do render assets/brand/mark-small.svg "syncsavemanager-desktop/assets/icons/icon-$n.png" $n $n; done
-for n in 48 64 128 256; do render assets/brand/mark.svg "syncsavemanager-desktop/assets/icons/icon-$n.png" $n $n; done
+for n in 48 64 96 128 256; do render assets/brand/mark.svg "syncsavemanager-desktop/assets/icons/icon-$n.png" $n $n; done
 
 echo "Desktop state glyphs (48 px; indigo variants for light backgrounds):"
 mkdir -p syncsavemanager-desktop/assets/states
@@ -34,3 +34,16 @@ for s in pending-upload pending-download; do
 	render "$TMP/$s.svg" "syncsavemanager-desktop/assets/states/$s-light.png" 48 48
 done
 rm -r "$TMP"
+
+echo "Windows .ico:"
+I=syncsavemanager-desktop/assets/icons
+python3 scripts/make-ico.py syncsavemanager-desktop/packaging/windows/syncsavemanager.ico $I/icon-16.png $I/icon-24.png $I/icon-32.png $I/icon-48.png $I/icon-64.png $I/icon-96.png $I/icon-256.png
+
+echo "Linux launcher icons (rounded base):"
+L=syncsavemanager-desktop/packaging/linux/icons/hicolor
+for n in 32 48 64 96; do
+	mkdir -p "$L/${n}x$n/apps"
+	render assets/brand/logo-base.svg "$L/${n}x$n/apps/syncsavemanager.png" $n $n
+done
+mkdir -p "$L/scalable/apps"
+cp assets/brand/logo-base.svg "$L/scalable/apps/syncsavemanager.svg"
