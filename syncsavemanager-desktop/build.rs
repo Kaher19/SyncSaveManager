@@ -3,6 +3,18 @@
 const KEYS: [&str; 2] = ["SSM_GOOGLE_CLIENT_ID", "SSM_GOOGLE_CLIENT_SECRET"];
 
 fn main() {
+    // The exe's icon and version info (Explorer, taskbar). Native Windows builds only.
+    #[cfg(windows)]
+    {
+        println!("cargo:rerun-if-changed=packaging/windows/syncsavemanager.ico");
+        let mut r = winresource::WindowsResource::new();
+        r.set_icon("packaging/windows/syncsavemanager.ico");
+        r.set("ProductName", "SyncSaveManager");
+        r.set("FileDescription", "SyncSaveManager");
+        if let Err(e) = r.compile() {
+            println!("cargo:warning=icon not embedded: {e}");
+        }
+    }
     println!("cargo:rerun-if-changed=oauth.env");
     let file = std::fs::read_to_string("oauth.env").unwrap_or_default();
     for key in KEYS {

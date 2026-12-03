@@ -1,3 +1,6 @@
+// Release builds on Windows are GUI apps (no console window); CLI commands re-attach to the caller's console.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod cloud;
 mod pair;
 mod save;
@@ -11,8 +14,22 @@ use std::process::ExitCode;
 
 const USAGE: &str = "usage: syncsavemanager-desktop [list|serve|listen|connect|disconnect|cloud list|cloud push ID|cloud pull ID] (no command: open the window) [--dolphin-dir DIR]";
 
+#[cfg(windows)]
+fn attach_console() {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn AttachConsole(pid: u32) -> i32;
+    }
+    // SAFETY: plain Win32 call; failing (no parent console) is fine.
+    unsafe { AttachConsole(u32::MAX) }; // ATTACH_PARENT_PROCESS
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(windows)]
+    if args.first().is_some_and(|a| a != "--dolphin-dir") {
+        attach_console();
+    }
     let dolphin_override = args
         .iter()
         .position(|a| a == "--dolphin-dir")
