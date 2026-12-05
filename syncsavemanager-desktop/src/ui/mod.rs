@@ -357,6 +357,11 @@ impl eframe::App for Gui {
             egui::Panel::bottom("notice").show(ui, |ui| {
                 ui.add_space(4.0);
                 self.consoles(ui, ctx);
+                egui::CollapsingHeader::new(tr("About")).show(ui, |ui| {
+                    ui.label(format!("SyncSaveManager {}", env!("CARGO_PKG_VERSION")));
+                    ui.label(tr("Not affiliated with Nintendo or the Dolphin project."));
+                    ui.label(RichText::new(tr("Font: Space Grotesk (SIL Open Font License).")).color(muted));
+                });
                 let n = self.notice.lock().unwrap_or_else(|e| e.into_inner()).clone();
                 if !n.is_empty() {
                     ui.label(RichText::new(n).color(muted));
