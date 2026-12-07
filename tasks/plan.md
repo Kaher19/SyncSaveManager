@@ -29,7 +29,7 @@ See `tasks/todo.md` for acceptance criteria per task.
 ### Phase 2: titles on the Wii
 - [x] T5: `TITLES` command on the server, and `docs/protocol.md`
 - [x] T6: Wii `banner.bin` decode, with the title in `GameRow`
-- [ ] T7: Wii requests `TITLES`, parses the reply and caches it in `state.txt`
+- [x] T7: Wii requests `TITLES`, parses the reply and caches it in `state.txt`
 
 ### Checkpoint B: host tests, Wii build, Dolphin mock shows titles
 

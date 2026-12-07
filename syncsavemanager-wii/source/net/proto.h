@@ -64,6 +64,15 @@ bool parseGetApp(const std::string& rest, uint64_t& size, std::string& sha256);
 // Dotted versions compared as integers field by field ("0.0.10" > "0.0.9"); <0, 0, >0. Invalid parts count as 0.
 int compareVersions(const std::string& a, const std::string& b);
 
+// TITLES line: "<ID4>\t<title>\t<region>\t<publisher>\t<year>"; "-" fields become "".
+struct TitleEntry
+{
+	std::string id, title, region, publisher, year;
+};
+bool parseTitleEntry(const std::string& line, TitleEntry& out);
+// Most IDs one TITLES line may carry.
+const int kMaxTitles = 40;
+
 // Discovery reply: "SYNCSAVEMANAGER_HERE v1 <tcp_port> <host>\n".
 bool parseHere(const std::string& datagram, int& tcpPort, std::string& host);
 

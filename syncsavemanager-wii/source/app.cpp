@@ -260,6 +260,48 @@ static GameRow gameRow(const std::string& id, const std::string& state, const st
 	return g;
 }
 
+// Titles for the list: the PC's (GameTDB) win, then the one cached in state.txt, then the save's banner.bin
+// (already in g.title). Last in a session: a PC older than 1.1.0 answers ERR and closes it.
+static void fetchTitles(Connection& c, std::vector<GameRow>& rows, StateMap& state)
+{
+	for (GameRow& g : rows)
+	{
+		auto it = state.find("title." + g.id);
+		if (it != state.end() && !it->second.empty())
+			g.title = it->second;
+	}
+	bool ok = true, changed = false;
+	for (size_t at = 0; ok && at < rows.size(); at += kMaxTitles)
+	{
+		std::string cmd = "TITLES", rest, line;
+		for (size_t i = at; i < rows.size() && i < at + kMaxTitles; i++)
+			cmd += " " + rows[i].id;
+		ok = ask(c, cmd, rest);
+		int n = ok ? atoi(rest.c_str()) : 0;
+		for (int i = 0; ok && i < n; i++)
+		{
+			TitleEntry t;
+			ok = c.readLine(line) && parseTitleEntry(line, t);
+			for (GameRow& g : rows)
+			{
+				if (!ok || g.id != t.id)
+					continue;
+				g.region = t.region;
+				g.publisher = t.publisher;
+				g.year = t.year;
+				if (t.title.empty() || t.title == t.id)
+					continue; // the PC doesn't know it either: keep the banner's
+				g.title = t.title;
+				std::string& cached = state["title." + g.id];
+				changed |= cached != t.title;
+				cached = t.title;
+			}
+		}
+	}
+	if (changed)
+		saveState(state);
+}
+
 // One run over every NAND game (spec/SPEC-sync-engine.md, "Wii sync run"). With act=false it only
 // checks (Refresh). Publishes progress and ends in Phase::Ready with every game's row.
 static void syncRun(u32 pc, int port, StateMap& state, bool act)
@@ -360,6 +402,7 @@ static void syncRun(u32 pc, int port, StateMap& state, bool act)
 	AppInfo ai;
 	bool newer = ask(c, "APPINFO", rest) && parseAppInfo(rest, ai) && ai.present && compareVersions(ai.version, appVersion()) > 0;
 	pcApp = newer ? ai : AppInfo();
+	fetchTitles(c, rows, state);
 	c.sendLine("BYE");
 	publish([&](AppSnapshot& s) {
 		s.updateVersion = pcApp.version;

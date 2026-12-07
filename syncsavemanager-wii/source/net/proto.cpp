@@ -201,3 +201,23 @@ int compareVersions(const std::string& a, const std::string& b)
 	}
 	return 0;
 }
+
+bool parseTitleEntry(const std::string& line, TitleEntry& out)
+{
+	std::string f[5];
+	size_t p = 0;
+	for (int i = 0; i < 5; i++)
+	{
+		size_t tab = line.find('\t', p);
+		if ((tab == std::string::npos) != (i == 4))
+			return false; // exactly 4 tabs
+		f[i] = line.substr(p, tab == std::string::npos ? std::string::npos : tab - p);
+		if (f[i] == "-")
+			f[i].clear();
+		p = tab + 1;
+	}
+	if (!isValidId(f[0]) || f[1].size() > 200)
+		return false;
+	out = {f[0], f[1], f[2], f[3], f[4]};
+	return true;
+}

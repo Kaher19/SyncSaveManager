@@ -37,7 +37,7 @@ Verification for every task:
   - `bannerTitle(bytes) -> std::string` (UTF-16BE → UTF-8, NUL-trimmed), as a host test.
   - The scan reads `data/banner.bin` and fills a new `GameRow.title`.
   - *Files: `source/sync/save.cpp`/`.h` (or a new `banner.cpp`), `source/nand/scan.cpp`, `source/app_state.h`, `tests/test_save.cpp`. M*
-- [ ] **T7: Wii asks the PC for titles.**
+- [x] **T7: Wii asks the PC for titles.**
   - After LIST: `TITLES` in batches of 40; parse the lines (host test in `test_proto`).
   - Fill `GameRow.title`, `region`, `publisher` and `year`; cache `title.<ID4>` in `state.txt`.
   - On `ERR`, keep the banner or cached title.

@@ -104,8 +104,20 @@ static void testState()
 	CHECK_EQ(formatState(bad), "fine=1\n");
 }
 
+static void testTitles()
+{
+	TitleEntry t;
+	CHECK(parseTitleEntry("RSPE\tWii Sports\tNTSC-U\tNintendo\t2006", t) && t.id == "RSPE" && t.title == "Wii Sports" && t.region == "NTSC-U" &&
+	      t.publisher == "Nintendo" && t.year == "2006");
+	CHECK(parseTitleEntry("RZZE\tRZZE\t-\t-\t-", t) && t.title == "RZZE" && t.region.empty() && t.year.empty());
+	CHECK(!parseTitleEntry("RSPE\tWii Sports\tNTSC-U\tNintendo", t));
+	CHECK(!parseTitleEntry("RSPE\ta\tb\tc\td\te", t));
+	CHECK(!parseTitleEntry("rspe\ta\tb\tc\td", t));
+}
+
 int main()
 {
+	testTitles();
 	testReply();
 	testList();
 	testSaveHeader();
