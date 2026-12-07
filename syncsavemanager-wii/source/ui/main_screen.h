@@ -22,4 +22,7 @@ private:
 	GuiButton* resolve = nullptr;
 	GuiButton* install = nullptr;
 	unsigned builtFor = 0;
+	std::vector<GuiButton*> rows; // invisible, one per visible row: pointer/focus on it opens the popover
+	int hovered = -1;             // visible row index with the popover open
+	void popover(const GameRow& g, int rowY);
 };

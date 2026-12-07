@@ -58,7 +58,7 @@ Verification for every task:
   - Rows show the title (ellipsized) instead of the ID.
   - The 1, 2, + and − shortcuts are removed.
   - *Files: `source/ui/ui.cpp`/`.h`, `source/ui/screen.h`, `source/ui/main_screen.cpp`/`.h`. M*
-- [ ] **T9: Row popover.**
+- [x] **T9: Row popover.**
   - Each row is an invisible `GuiButton`.
   - When it is over or selected, a card shows: title, ID4 + region, publisher + year, a one-sentence state explanation, files + size, and hash[0:16].
   - The card sits over the list, never over the hint bar or the buttons.

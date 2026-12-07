@@ -22,6 +22,7 @@ static std::string summaryText(const Summary& m)
 void MainScreen::build(const AppSnapshot& s)
 {
 	buildHeader(window, owned, s);
+	rows.clear();
 	int n = (int)s.games.size();
 	if (first > n - kRows)
 		first = n > kRows ? n - kRows : 0;
@@ -44,6 +45,10 @@ void MainScreen::build(const AppSnapshot& s)
 		addText(st.label, 16, st.color, 70, y + 11);
 		window.append(fittedText(owned, g.title.empty() ? g.id : g.title, 18, kSurface, 206, y + 9, 280));
 		addText(g.hash.substr(0, 8), 14, kMuted, 496, y + 12);
+		GuiButton* hit = add<GuiButton>(548, kRowH);
+		hit->setAlignment(ALIGN_H::LEFT, ALIGN_V::TOP);
+		hit->setPosition(24, y);
+		rows.push_back(hit);
 	}
 	if (n == 0)
 		addText(s.message.empty() ? "No saves on this Wii yet." : s.message, 16, kMuted, 36, kListY + 16);
@@ -71,8 +76,35 @@ void MainScreen::build(const AppSnapshot& s)
 	sync = addButton("Sync all", "Check every game and copy the newer saves (by the PC's sync mode).", 24, kButtonsY, 190);
 	refresh = addButton("Refresh", "Check every game again without copying anything.", 228, kButtonsY, 170);
 	settings = addButton("Settings", "Paired PC, this Wii's address and the app version.", 412, kButtonsY, 180);
-	sync->setState(STATE::SELECTED);
+	if (hovered >= 0 && hovered < (int)rows.size())
+		popover(s.games[first + hovered], kListY + hovered * kRowH); // last, so it draws on top
+	else
+		sync->setState(STATE::SELECTED);
 	builtFor = s.version;
+}
+
+// Details card for one game, over the list: below the row when it fits, else above. Never over the hint bar or buttons.
+void MainScreen::popover(const GameRow& g, int rowY)
+{
+	const int w = 372, h = 150, x = 200;
+	int y = rowY + kRowH + 4 + h <= 344 ? rowY + kRowH + 4 : rowY - h - 4;
+	GuiShape* card = add<GuiShape>(w, h);
+	card->setAlignment(ALIGN_H::LEFT, ALIGN_V::TOP);
+	card->setPosition(x, y);
+	card->setCorners(GuiCorners(12));
+	card->setPaint(GuiPaint().color(px(kNavy)).stroke(2, px(kIndigoLight)));
+	StateStyle st = styleFor(g.state);
+	window.append(fittedText(owned, g.title.empty() ? g.id : g.title, 18, kSurface, x + 16, y + 12, w - 32));
+	std::string idLine = g.region.empty() ? g.id : g.id + "  \xC2\xB7  " + g.region;
+	addText(idLine, 14, kMuted, x + 16, y + 38);
+	std::string pub = g.publisher + (g.publisher.empty() || g.year.empty() ? "" : "  \xC2\xB7  ") + g.year;
+	if (!pub.empty())
+		window.append(fittedText(owned, pub, 14, kMuted, x + 16, y + 58, w - 32));
+	GuiText* what = text(owned, st.sentence, 14, st.color, x + 16, y + 80);
+	what->setWrap(true, w - 32);
+	window.append(what);
+	addText(TrFormat(g.files == 1 ? "%u file" : "%u files", (unsigned)g.files) + "  \xC2\xB7  " + sizeText(g.bytes), 14, kMuted, x + 16, y + 106);
+	addText("SHA-256  " + g.hash.substr(0, 16), 14, kMuted, x + 16, y + 126);
 }
 
 // True once per click (and re-arms the button).
@@ -86,6 +118,17 @@ static bool clicked(GuiButton* b)
 
 void MainScreen::tick(const AppSnapshot& s)
 {
+	int over = -1;
+	for (size_t i = 0; i < rows.size(); i++)
+		if (rows[i]->getState() == STATE::SELECTED)
+			over = (int)i;
+	if (over != hovered)
+	{
+		hovered = over;
+		rebuild(s);
+		if (over >= 0)
+			rows[over]->setState(STATE::SELECTED); // keep D-pad focus on the row
+	}
 	int n = (int)s.games.size();
 	int before = first;
 	if (clicked(down) && first + kRows < n)

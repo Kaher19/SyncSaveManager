@@ -60,6 +60,11 @@ GuiText* fittedText(Owned& o, const std::string& raw, int size, Rgba color, int 
 	return t;
 }
 
+std::string sizeText(uint64_t bytes)
+{
+	return bytes >= 1024 * 1024 ? TrFormat("%.1f MB", bytes / 1048576.0) : TrFormat("%u KB", (unsigned)((bytes + 1023) / 1024));
+}
+
 GuiButton* button(Owned& o, const std::string& label, int x, int y, int w, Rgba fill)
 {
 	const int h = 40;

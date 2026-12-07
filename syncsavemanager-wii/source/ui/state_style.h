@@ -13,7 +13,8 @@ struct StateStyle
 {
 	StateIcon icon;
 	Rgba color;
-	const char* label; // English msgid, translated by the string table
+	const char* label;    // English msgid, translated by the string table
+	const char* sentence; // what the state means, for the row popover (msgid)
 };
 
 // For a CHECK state name; anything unknown shows as "Unverified".

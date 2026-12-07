@@ -22,7 +22,9 @@ int main()
 	{
 		StateStyle s = styleFor(r.state);
 		CHECK(s.icon == r.icon && same(s.color, r.color) && strcmp(s.label, r.label) == 0);
+		CHECK(s.sentence && *s.sentence);
 	}
+	CHECK(strcmp(styleFor("conflict").sentence, styleFor("up_to_date").sentence) != 0);
 	IpPick p = ipPickFrom("192.168.1.20");
 	CHECK_EQ(p.text(), "192.168.1.20");
 	p.step(-21);

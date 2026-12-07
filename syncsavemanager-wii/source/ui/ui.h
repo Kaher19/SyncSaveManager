@@ -39,6 +39,9 @@ GuiButton* button(Owned& o, const std::string& label, int x, int y, int w, Rgba 
 // Text cut to `maxWidth` pixels with "…" (titles in the list). Not translated.
 GuiText* fittedText(Owned& o, const std::string& raw, int size, Rgba color, int x, int y, int maxWidth);
 
+// "12 KB" / "1.5 MB".
+std::string sizeText(uint64_t bytes);
+
 // Layout shared by every screen: hint bar line, then the action button row.
 const int kHintY = 398, kButtonsY = 424;
 

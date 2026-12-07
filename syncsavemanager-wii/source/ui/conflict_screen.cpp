@@ -3,11 +3,6 @@
 #include "app.h"
 #include "ui/header.h"
 
-static std::string size(uint64_t bytes)
-{
-	return bytes >= 1024 * 1024 ? TrFormat("%.1f MB", bytes / 1048576.0) : TrFormat("%u KB", (unsigned)((bytes + 1023) / 1024));
-}
-
 static void card(Owned& o, GuiWindow& w, int x, const char* title, uint32_t files, uint64_t bytes, const char* key, const char* action)
 {
 	GuiShape* bg = o.make<GuiShape>(268, 190);
@@ -18,7 +13,7 @@ static void card(Owned& o, GuiWindow& w, int x, const char* title, uint32_t file
 	w.append(bg);
 	w.append(text(o, title, 22, kSurface, x + 20, 166));
 	w.append(text(o, TrFormat(files == 1 ? "%u file" : "%u files", (unsigned)files), 16, kMuted, x + 20, 208));
-	w.append(text(o, size(bytes), 16, kMuted, x + 20, 234));
+	w.append(text(o, sizeText(bytes), 16, kMuted, x + 20, 234));
 	w.append(text(o, std::string(key) + "  " + Tr(action), 18, kTurquoise, x + 20, 296));
 }
 
