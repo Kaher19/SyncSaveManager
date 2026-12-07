@@ -183,12 +183,12 @@ static bool pairOnce(u32 pc, int port, StateMap& state)
 	const std::string& id = state["console_id"];
 	if (!c.open(pc, port) || !ask(c, "PAIR1 " + id + " " + toHex(commit, 32), rest) || !fromHex(rest, pkPc, 32))
 	{
-		say(Phase::Unpaired, Tr("Pairing isn't open on the PC. Click \"Allow new console\" there, then press 2 again."));
+		say(Phase::Unpaired, Tr("Pairing isn't open on the PC. Click \"Allow new console\" there, then click Pair again."));
 		return false;
 	}
 	if (!ask(c, "PAIR2 " + toHex(pk, 32), rest))
 	{
-		say(Phase::Unpaired, Tr("Pairing failed. Press 2 to try again."));
+		say(Phase::Unpaired, Tr("Pairing failed. Click Pair to try again."));
 		return false;
 	}
 	pairShared(sk, pkPc, shared);
@@ -206,7 +206,7 @@ static bool pairOnce(u32 pc, int port, StateMap& state)
 		usleep(1000 * 1000);
 		if (!ask(c, "PAIRWAIT", rest))
 		{
-			say(Phase::Unpaired, Tr("Pairing was rejected or timed out. Press 2 to try again."));
+			say(Phase::Unpaired, Tr("Pairing was rejected or timed out. Click Pair to try again."));
 			return false;
 		}
 		if (rest == "approved")
@@ -311,7 +311,7 @@ static void syncRun(u32 pc, int port, StateMap& state, bool act)
 	StatusReply st;
 	if (!openSession(c, pc, port, state) || !ask(c, "STATUS", rest) || !parseStatusReply(rest, st))
 	{
-		say(Phase::Ready, Tr("Could not talk to the PC. Press + to retry."));
+		say(Phase::Ready, Tr("Could not talk to the PC. Click Refresh to retry."));
 		return;
 	}
 	std::vector<std::string> games = nandGames();
@@ -612,7 +612,7 @@ static void* run(void*)
 			say(Phase::BadPc, Tr("If you re-installed SyncSaveManager on the PC, delete pc_secret from state.txt on the SD card and pair again."));
 			return nullptr;
 		}
-		say(Phase::Unpaired, Tr("On the PC, click \"Allow new console\" in SyncSaveManager, then press 2 here."));
+		say(Phase::Unpaired, Tr("On the PC, click \"Allow new console\" in SyncSaveManager, then click Pair here."));
 		waitFor(pairRequested);
 		if (stopping())
 			return nullptr;

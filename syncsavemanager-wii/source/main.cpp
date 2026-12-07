@@ -114,10 +114,6 @@ int main(int, char**)
 		entropyStir(); // frame timing and button presses feed the pool
 
 		AppSnapshot snap = snapshot();
-		if ((b & INPUT_BTN_2) && snap.phase == Phase::Unpaired)
-			appRequestPair();
-		else if ((b & INPUT_BTN_2) && snap.phase == Phase::Ready && !snap.updateVersion.empty() && uiMode == UiMode::Auto)
-			appRequestUpdate();
 		if (snap.summaryId != rumbledFor && (snap.summary.conflicts || snap.summary.errors))
 		{
 			rumbledFor = snap.summaryId;
@@ -147,6 +143,7 @@ int main(int, char**)
 		for (int i = 3; i >= 0; i--)
 			shown->window.update(controller[i]);
 		shown->tick(snap);
+		shown->updateHint();
 		shown->window.draw();
 		platform->getVideo()->render();
 		static unsigned frames = 0;

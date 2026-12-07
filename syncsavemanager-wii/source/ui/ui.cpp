@@ -42,22 +42,40 @@ GuiText* text(Owned& o, const std::string& msgid, int size, Rgba color, int x, i
 	return t;
 }
 
-GuiButton* button(Owned& o, const char* msgid, const char* hint, int x, int y, int w)
+GuiText* fittedText(Owned& o, const std::string& raw, int size, Rgba color, int x, int y, int maxWidth)
+{
+	GuiText* t = o.make<GuiText>(nullptr, size, px(color));
+	t->setRawText(raw.c_str());
+	t->setAlignment(ALIGN_H::LEFT, ALIGN_V::TOP);
+	t->setPosition(x, y);
+	std::string s = raw;
+	while (!s.empty() && t->getTextWidth() > maxWidth)
+	{
+		while (!s.empty() && ((unsigned char)s.back() & 0xC0) == 0x80) // whole UTF-8 characters
+			s.pop_back();
+		if (!s.empty())
+			s.pop_back();
+		t->setRawText((s + "\xE2\x80\xA6").c_str());
+	}
+	return t;
+}
+
+GuiButton* button(Owned& o, const std::string& label, int x, int y, int w, Rgba fill)
 {
 	const int h = 40;
 	GuiShape* bg = o.make<GuiShape>(w, h);
 	bg->setCapsule();
-	bg->setPaint(GuiPaint().color(px(kIndigo)));
+	bg->setPaint(GuiPaint().color(px(fill)));
 	GuiShape* focus = o.make<GuiShape>(w, h);
 	focus->setCapsule();
-	focus->setPaint(GuiPaint().color(px(kIndigo)).stroke(3, px(kTurquoise)));
-	GuiText* label = o.make<GuiText>((std::string(hint) + "  " + Tr(msgid)).c_str(), 18, px(kSurface));
+	focus->setPaint(GuiPaint().color(px(fill)).stroke(3, px(kTurquoise)));
+	GuiText* text = o.make<GuiText>(Tr(label.c_str()), 18, px(kSurface));
 	GuiButton* b = o.make<GuiButton>(w, h);
 	b->setAlignment(ALIGN_H::LEFT, ALIGN_V::TOP);
 	b->setPosition(x, y);
 	b->setImage(bg);
 	b->setImageOver(focus);
-	b->setLabel(label);
+	b->setLabel(text);
 	b->setTrigger(&trigA);
 	return b;
 }

@@ -34,7 +34,7 @@ See `tasks/todo.md` for acceptance criteria per task.
 ### Checkpoint B: host tests, Wii build, Dolphin mock shows titles
 
 ### Phase 3: pointer-first Wii UI
-- [ ] T8: Button helper without key glyphs, plus the hint bar; main screen buttons and titles
+- [x] T8: Button helper without key glyphs, plus the hint bar; main screen buttons and titles
 - [ ] T9: Row popover on the main screen
 - [ ] T10: Conflict, status, IP picker, settings and summary screens as buttons only; es.lang
 

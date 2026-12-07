@@ -48,7 +48,7 @@ Verification for every task:
 
 ## Phase 3: pointer-first Wii UI
 
-- [ ] **T8: Hint bar, and the main screen as buttons.**
+- [x] **T8: Hint bar, and the main screen as buttons.**
   - `button()` drops the key glyph.
   - `Screen::addButton(msgid, hint, ...)` records the hint. `tick` shows the over/selected button's hint at y≈392.
   - Main screen buttons:

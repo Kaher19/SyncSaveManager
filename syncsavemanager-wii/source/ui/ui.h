@@ -33,7 +33,13 @@ struct Owned
 // Text at (x, y), top-left anchored. `msgid` is English and goes through the string table.
 GuiText* text(Owned& o, const std::string& msgid, int size, Rgba color, int x, int y);
 
-// A focusable capsule button with a label. `hint` is the shortcut glyph shown before the label ("A", "+"...).
-GuiButton* button(Owned& o, const char* msgid, const char* hint, int x, int y, int w);
+// A focusable capsule button: point at it (or focus it with the D-pad) and press A. `label` goes through the string table.
+GuiButton* button(Owned& o, const std::string& label, int x, int y, int w, Rgba fill = kIndigo);
+
+// Text cut to `maxWidth` pixels with "…" (titles in the list). Not translated.
+GuiText* fittedText(Owned& o, const std::string& raw, int size, Rgba color, int x, int y, int maxWidth);
+
+// Layout shared by every screen: hint bar line, then the action button row.
+const int kHintY = 398, kButtonsY = 424;
 
 extern GuiTrigger trigA, trigB;

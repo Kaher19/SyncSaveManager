@@ -29,10 +29,10 @@ void MainScreen::build(const AppSnapshot& s)
 	{
 		const GameRow& g = s.games[first + i];
 		StateStyle st = styleFor(g.state);
-		int y = 84 + i * 40;
+		int y = kListY + i * kRowH;
 		if (i % 2 == 0)
 		{
-			GuiShape* band = add<GuiShape>(592, 40);
+			GuiShape* band = add<GuiShape>(548, kRowH);
 			band->setAlignment(ALIGN_H::LEFT, ALIGN_V::TOP);
 			band->setPosition(24, y);
 			band->setCorners(GuiCorners(8));
@@ -42,65 +42,70 @@ void MainScreen::build(const AppSnapshot& s)
 		icon->setAlignment(ALIGN_H::LEFT, ALIGN_V::TOP);
 		icon->setPosition(36, y + 8);
 		addText(st.label, 16, st.color, 70, y + 11);
-		addText(g.id, 18, kSurface, 290, y + 9);
-		addText(g.hash.substr(0, 8), 14, kMuted, 370, y + 12);
+		window.append(fittedText(owned, g.title.empty() ? g.id : g.title, 18, kSurface, 206, y + 9, 280));
+		addText(g.hash.substr(0, 8), 14, kMuted, 496, y + 12);
 	}
 	if (n == 0)
-		addText(s.message.empty() ? "No saves on this Wii yet." : s.message, 16, kMuted, 36, 100);
+		addText(s.message.empty() ? "No saves on this Wii yet." : s.message, 16, kMuted, 36, kListY + 16);
 	else
 	{
+		up = addButton("\xE2\x86\x91", "Scroll the list up.", 580, kListY, 40);
+		down = addButton("\xE2\x86\x93", "Scroll the list down.", 580, kListY + (kRows - 1) * kRowH, 40);
 		GuiText* range = owned.make<GuiText>(TrFormat("%d-%d of %d", first + 1, first + (n < kRows ? n : kRows), n).c_str(), 14, px(kMuted));
 		range->setAlignment(ALIGN_H::RIGHT, ALIGN_V::TOP);
-		range->setPosition(-24, 410);
+		range->setPosition(-24, kListY + kRows * kRowH + 6);
 		window.append(range);
 		std::string line = !s.message.empty() ? s.message : s.haveSummary ? summaryText(s.summary) : "";
 		if (!line.empty())
-			addText(line, 14, kMuted, 36, 410);
+			addText(line, 14, kMuted, 36, kListY + kRows * kRowH + 6);
 	}
-	if (!s.updateVersion.empty())
-		addText(TrFormat("Update available: %s  \xC2\xB7  2: install", s.updateVersion.c_str()), 14, kTurquoise, 36, 392);
+	resolve = install = nullptr;
+	int x = 24;
 	if (!s.conflicts.empty())
 	{
-		GuiText* c = owned.make<GuiText>(TrFormat("1: resolve %d", (int)s.conflicts.size()).c_str(), 14, px(kCoral));
-		c->setAlignment(ALIGN_H::RIGHT, ALIGN_V::TOP);
-		c->setPosition(-24, 392);
-		window.append(c);
+		resolve = addButton(TrFormat("Resolve conflicts (%d)", (int)s.conflicts.size()), "Choose which version to keep for each game in conflict.", x, 350, 260, kCoral);
+		x += 272;
 	}
-	sync = addButton("Sync all", "A", 24, 424, 190);
-	refresh = addButton("Refresh", "+", 228, 424, 170);
-	settings = addButton("Settings", "-", 412, 424, 180);
+	if (!s.updateVersion.empty())
+		install = addButton(TrFormat("Install update %s", s.updateVersion.c_str()), "Install the new version from the PC. The current one is kept as a backup.", x, 350, 280);
+	sync = addButton("Sync all", "Check every game and copy the newer saves (by the PC's sync mode).", 24, kButtonsY, 190);
+	refresh = addButton("Refresh", "Check every game again without copying anything.", 228, kButtonsY, 170);
+	settings = addButton("Settings", "Paired PC, this Wii's address and the app version.", 412, kButtonsY, 180);
 	sync->setState(STATE::SELECTED);
 	builtFor = s.version;
 }
 
+// True once per click (and re-arms the button).
+static bool clicked(GuiButton* b)
+{
+	if (!b || b->getState() != STATE::CLICKED)
+		return false;
+	b->resetState();
+	return true;
+}
+
 void MainScreen::tick(const AppSnapshot& s)
 {
-	uint32_t b = pressedButtons();
 	int n = (int)s.games.size();
 	int before = first;
-	if ((b & INPUT_BTN_DOWN) && first + kRows < n)
+	if (clicked(down) && first + kRows < n)
 		first++;
-	if ((b & INPUT_BTN_UP) && first > 0)
+	if (clicked(up) && first > 0)
 		first--;
 	if (first != before)
+	{
 		rebuild(s);
-	if (sync && sync->getState() == STATE::CLICKED)
-	{
-		sync->resetState();
+		sync->setState(STATE::DEFAULT); // keep D-pad focus on the arrow that was clicked
+		(first > before ? down : up)->setState(STATE::SELECTED);
+	}
+	if (clicked(sync))
 		appRequestSync();
-	}
-	if ((b & INPUT_BTN_PLUS) || (refresh && refresh->getState() == STATE::CLICKED))
-	{
-		if (refresh)
-			refresh->resetState();
+	if (clicked(refresh))
 		appRequestRefresh();
-	}
-	if ((b & INPUT_BTN_1) && !s.conflicts.empty())
+	if (clicked(resolve))
 		uiOpenConflicts();
-	if ((b & INPUT_BTN_MINUS) || (settings && settings->getState() == STATE::CLICKED))
-	{
-		if (settings)
-			settings->resetState();
+	if (clicked(install))
+		appRequestUpdate();
+	if (clicked(settings))
 		uiOpenSettings();
-	}
 }

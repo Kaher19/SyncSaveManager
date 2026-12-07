@@ -31,13 +31,14 @@ void SummaryScreen::build(const AppSnapshot& s)
 	line(m.errors, StateIcon::Unverified, kCoral, "%d error", "%d errors");
 	if (y == 150)
 		addText("No saves on this Wii yet.", 18, kMuted, 64, 150);
-	ok = addButton(m.conflicts > 0 ? "Resolve conflicts" : "Continue", "A", 48, 424, 240);
+	ok = addButton(m.conflicts > 0 ? "Resolve conflicts" : "Continue",
+	               m.conflicts > 0 ? "Choose which version to keep for each game in conflict." : "Go to the list of games.", 24, kButtonsY, 240);
 	ok->setState(STATE::SELECTED);
 }
 
 void SummaryScreen::tick(const AppSnapshot& s)
 {
-	if (ok && ((pressedButtons() & INPUT_BTN_A) || ok->getState() == STATE::CLICKED))
+	if (ok && ok->getState() == STATE::CLICKED)
 	{
 		ok->resetState();
 		uiDismissSummary(s.summaryId);

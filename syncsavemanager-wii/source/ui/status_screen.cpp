@@ -39,7 +39,7 @@ void StatusScreen::build(const AppSnapshot& s)
 		addText("Not found yet? Press A to enter the PC's IP address.", 16, kTurquoise, 48, 300);
 	if (s.phase == Phase::Unpaired)
 	{
-		pair = addButton("Pair", "2", 48, 300, 220);
+		pair = addButton("Pair", "Start pairing with the PC. Click \"Allow new console\" there first.", 48, 300, 220);
 		pair->setState(STATE::SELECTED);
 	}
 	if ((s.phase == Phase::Checking || s.phase == Phase::Syncing) && s.total > 0)
@@ -59,7 +59,7 @@ void StatusScreen::build(const AppSnapshot& s)
 			bar->setPaint(GuiPaint().color(px(kTurquoise)));
 		}
 		addText(TrFormat("%s  (%d of %d)", s.currentGame.c_str(), s.done + 1, s.total), 16, kSurface, 48, 284);
-		cancel = addButton("Cancel", "B", 48, 400, 180);
+		cancel = addButton("Cancel", "Stop after the current game. A copy in progress always finishes.", 24, kButtonsY, 180);
 	}
 	if (s.phase == Phase::Pairing)
 	{
@@ -81,7 +81,7 @@ void StatusScreen::tick(const AppSnapshot& s)
 	if (s.phase == Phase::Unpaired && pair && pair->getState() == STATE::CLICKED)
 	{
 		pair->resetState();
-		appRequestPair(); // button 2 is handled in main.cpp; this is the pointer / D-pad + A path
+		appRequestPair();
 	}
 	if (s.phase == Phase::Searching && s.offerIpPicker && (pressedButtons() & INPUT_BTN_A))
 		uiOpenIpPicker();
