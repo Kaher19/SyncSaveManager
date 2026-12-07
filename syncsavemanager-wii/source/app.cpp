@@ -468,6 +468,17 @@ static u32 findPc(StateMap& state, int& port, std::string& host)
 		u32 pc = discoverPc(manual ? manual : last.s_addr, 2000, port, host);
 		if (pc)
 			return pc;
+		// A typed IP skips UDP: if the PC's TCP port answers, use it even when discovery replies get lost.
+		Connection probe;
+		if (manual && probe.open(manual, 48201))
+		{
+			LOG("worker: manual ip answered on tcp");
+			port = 48201;
+			host = "";
+			return manual;
+		}
+		if (manual)
+			LOG("worker: manual ip did not answer on tcp");
 		if (round == 3)
 			publish([](AppSnapshot& s) { s.offerIpPicker = true; });
 	}
