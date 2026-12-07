@@ -395,8 +395,8 @@ Shorthand: **DT** = `cargo test --manifest-path syncsavemanager-desktop/Cargo.to
 ### T30: Desktop packaging and icons
 **Description:** Windows `.ico` (sizes per design-system), Linux `.desktop` + hicolor icons + scalable SVG, all from the T18 script. Add "not affiliated with Nintendo or Dolphin" to the About box.
 **Acceptance criteria:**
-- [ ] Windows build shows the correct icon in Explorer and the tray; icons under 48 px use the simplified mark
-- [ ] Linux install shows the launcher icon on the rounded base
+- [x] Windows build shows the correct icon in Explorer and the tray; icons under 48 px use the simplified mark (.ico 16–256 embedded via winresource; tray uses the 32 px simplified mark) — 👤 look in Explorer pending
+- [x] Linux install shows the launcher icon on the rounded base (`packaging/linux/install.sh`, hicolor 32–96 + scalable SVG) — 👤 pending
 **Verification:** Build on each OS; manual.
 **Dependencies:** T28, T18
 **Files:** `scripts/render-assets.sh`, `syncsavemanager-desktop/packaging/*`, `build.rs`
