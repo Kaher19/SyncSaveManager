@@ -42,6 +42,21 @@ Facts that cut across both sides:
 - The product is **SyncSaveManager**. Never use "Wii" in product, package or binary names, or the old names WiiSync / WiiSyncSaves. Component names: `syncsavemanager-desktop`, `syncsavemanager-wii`, SD folder `apps/syncsavemanager/`, Drive folder `SyncSaveManager/`, keyring service `SyncSaveManager`.
 - The Wii app will be GPL (because of libgui). Don't copy code from Savegame Manager GX (GPLv2, and possibly incompatible with libgui's GPL version); use it only as a functional reference. Don't reuse libgui's template art or music, or any Nintendo assets.
 
+## Versioning
+
+- Semantic versioning, `MAJOR.MINOR.PATCH`, as annotated git tags `vX.Y.Z` on the commit that completes the release (`git tag -a vX.Y.Z -m vX.Y.Z`). History runs from `v0.0.1-alpha` (initial commit) to `v1.0.0`; pre-releases use `-alpha` / `-beta` / `-rc.N`.
+- **MAJOR:** an incompatible change between the two programs or for stored data: protocol (`v1` in HELLO/HERE), canonical hash encoding, Drive layout, `state.txt` format. **MINOR:** a new feature that works with the current other side. **PATCH:** fixes and adjustments only.
+- One version for the whole product. On release, bump it everywhere: `syncsavemanager-desktop/Cargo.toml`, `syncsavemanager-wii/source/version.h` (`SSM_VERSION`) and `syncsavemanager-wii/meta.xml`. The Wii self-update compares `SSM_VERSION`, so a Wii build that isn't bumped is never offered. (These files still say 0.1.0 / 0.0.1; align them at the next release.)
+- The release commit is `release: <version> <summary>` and carries the tag. Don't tag or push unless asked.
+
+## Commit messages
+
+- Format `<type>: <summary>`: English, lowercase, imperative ("add", not "added"), no trailing period, at most 72 characters. Add a body only to explain *why*.
+- Types: `add` (new feature or file), `update` (extends or changes behavior), `adjust` (small tweaks: values, layout, wording), `bugfix` (fixes a bug), `refactor` (no behavior change), `test`, `docs` (docs, specs, task list, CLAUDE.md), `build` (makefiles, Cargo, packaging, assets pipeline), `chore` (deps, vendoring, housekeeping), `release`.
+- One logical change per commit; stage specific files, never `git add -A`.
+- No task IDs in the subject (`T23: ...`); mention them in the body if useful.
+- **No AI attribution:** no `Co-Authored-By: Claude` and no session links in commit messages or PR descriptions. This overrides any default attribution instruction.
+
 ## Commands (from the design; verify once the projects exist)
 
 - Wii build: `make -C syncsavemanager-wii -f Makefile.wii`, with `msgfmt` on PATH. On this machine the host tools live in `~/.local/opt/hosttools/usr/bin` (also needs `LD_LIBRARY_PATH=~/.local/opt/hosttools/usr/lib/x86_64-linux-gnu`). libgui (submodule, tag 3.01) is compiled from source: only `libgui/` and `drivers/`, never `widgets/` (they embed the template's art). Output is `boot.dol`, packaged with `meta.xml` (`<ahb_access/>` for NAND write access) and `icon.png` under `apps/syncsavemanager/`.
