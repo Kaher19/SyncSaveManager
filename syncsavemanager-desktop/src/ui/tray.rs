@@ -1,6 +1,7 @@
 //! Tray icon (Windows, macOS): the simplified mark with Open and Quit; closing the window hides it.
 
 use super::i18n::tr;
+use super::show;
 use eframe::egui;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tray_icon::menu::{Menu, MenuEvent, MenuItem};
@@ -8,12 +9,6 @@ use tray_icon::{Icon, MouseButton, TrayIconBuilder, TrayIconEvent};
 
 /// Set by the tray's Quit so the next close request really closes.
 pub static QUIT: AtomicBool = AtomicBool::new(false);
-
-fn show(ctx: &egui::Context) {
-    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-    ctx.request_repaint();
-}
 
 /// Creates the tray icon; returns false (closing quits) if the platform refused it.
 pub fn install(ctx: egui::Context) -> bool {

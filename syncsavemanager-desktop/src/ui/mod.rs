@@ -435,8 +435,34 @@ impl eframe::App for Gui {
     }
 }
 
+/// Local-only port that makes the app single-instance: a second launch asks the first to show itself.
+const INSTANCE_PORT: u16 = 48202;
+
+/// Brings the window back from the tray (or from behind other windows).
+pub fn show(ctx: &egui::Context) {
+    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+    ctx.request_repaint();
+}
+
+/// Each connection to the instance port shows the window.
+fn serve_instance(listener: std::net::TcpListener, ctx: egui::Context) {
+    std::thread::spawn(move || {
+        for _ in listener.incoming().flatten() {
+            show(&ctx);
+        }
+    });
+}
+
 /// Opens the window. `dolphin` is the detected (or given) Dolphin folder.
 pub fn run(dolphin: std::io::Result<PathBuf>) -> std::io::Result<()> {
+    let instance = match std::net::TcpListener::bind(("127.0.0.1", INSTANCE_PORT)) {
+        Ok(l) => l,
+        // Already running: show that window instead of starting a second copy.
+        Err(_) if std::net::TcpStream::connect(("127.0.0.1", INSTANCE_PORT)).is_ok() => return Ok(()),
+        Err(e) => return Err(e),
+    };
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../assets/icons/icon-256.png")).ok();
     let mut viewport = egui::ViewportBuilder::default().with_title("SyncSaveManager").with_inner_size([760.0, 520.0]);
     if let Some(i) = icon {
@@ -452,6 +478,7 @@ pub fn run(dolphin: std::io::Result<PathBuf>) -> std::io::Result<()> {
             e.set_visuals_of(Theme::Dark, visuals(true));
             e.set_visuals_of(Theme::Light, visuals(false));
             e.options_mut(|o| o.theme_preference = egui::ThemePreference::System);
+            serve_instance(instance, e.clone());
             let screen = match dolphin.and_then(crate::start_services) {
                 Ok(ctx) => Screen::Running { rows: spawn_rows(ctx.clone(), e.clone()), ctx },
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => Screen::Failed(format!(
