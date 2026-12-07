@@ -183,7 +183,7 @@ static bool pairOnce(u32 pc, int port, StateMap& state)
 	const std::string& id = state["console_id"];
 	if (!c.open(pc, port) || !ask(c, "PAIR1 " + id + " " + toHex(commit, 32), rest) || !fromHex(rest, pkPc, 32))
 	{
-		say(Phase::Unpaired, Tr("Pairing isn't open on the PC. Type 'pair' there, then press 2 again."));
+		say(Phase::Unpaired, Tr("Pairing isn't open on the PC. Click \"Allow new console\" there, then press 2 again."));
 		return false;
 	}
 	if (!ask(c, "PAIR2 " + toHex(pk, 32), rest))
@@ -199,7 +199,7 @@ static bool pairOnce(u32 pc, int port, StateMap& state)
 	publish([&](AppSnapshot& s) {
 		s.phase = Phase::Pairing;
 		s.code = code;
-		s.message = Tr("Check that the PC shows the same code, then type 'approve' there.");
+		s.message = Tr("Check that the PC shows the same code, then click \"Approve\" there.");
 	});
 	while (!stopping())
 	{
@@ -554,7 +554,7 @@ static void* run(void*)
 			say(Phase::BadPc, Tr("If you re-installed SyncSaveManager on the PC, delete pc_secret from state.txt on the SD card and pair again."));
 			return nullptr;
 		}
-		say(Phase::Unpaired, Tr("On the PC, type 'pair' in SyncSaveManager, then press 2 here."));
+		say(Phase::Unpaired, Tr("On the PC, click \"Allow new console\" in SyncSaveManager, then press 2 here."));
 		waitFor(pairRequested);
 		if (stopping())
 			return nullptr;

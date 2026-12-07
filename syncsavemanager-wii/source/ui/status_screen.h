@@ -13,4 +13,5 @@ protected:
 
 private:
 	GuiButton* cancel = nullptr;
+	GuiButton* pair = nullptr;
 };

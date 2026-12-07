@@ -24,6 +24,7 @@ static const char* title(Phase p)
 void StatusScreen::build(const AppSnapshot& s)
 {
 	cancel = nullptr;
+	pair = nullptr;
 	buildHeader(window, owned, s);
 	addText(title(s.phase), 28, kSurface, 48, 140);
 	if (!s.message.empty())
@@ -32,10 +33,15 @@ void StatusScreen::build(const AppSnapshot& s)
 		m->setWrap(true, 544);
 		window.append(m);
 	}
+	if (s.phase == Phase::Searching && !s.wiiIp.empty())
+		addText(TrFormat("This Wii: %s  \xC2\xB7  the PC window shows its own address.", s.wiiIp.c_str()), 16, kMuted, 48, 260);
 	if (s.phase == Phase::Searching && s.offerIpPicker)
 		addText("Not found yet? Press A to enter the PC's IP address.", 16, kTurquoise, 48, 300);
 	if (s.phase == Phase::Unpaired)
-		addText("Press 2 to pair.", 18, kTurquoise, 48, 300);
+	{
+		pair = addButton("Pair", "2", 48, 300, 220);
+		pair->setState(STATE::SELECTED);
+	}
 	if ((s.phase == Phase::Checking || s.phase == Phase::Syncing) && s.total > 0)
 	{
 		GuiShape* track = add<GuiShape>(544, 14);
@@ -71,6 +77,11 @@ void StatusScreen::tick(const AppSnapshot& s)
 		cancel->resetState();
 		appRequestCancel();
 		publish([](AppSnapshot& m) { m.message = Tr("Stopping after this game..."); });
+	}
+	if (s.phase == Phase::Unpaired && pair && pair->getState() == STATE::CLICKED)
+	{
+		pair->resetState();
+		appRequestPair(); // button 2 is handled in main.cpp; this is the pointer / D-pad + A path
 	}
 	if (s.phase == Phase::Searching && s.offerIpPicker && (pressedButtons() & INPUT_BTN_A))
 		uiOpenIpPicker();
