@@ -5,6 +5,7 @@ pub mod id;
 pub mod path;
 pub mod dolphin;
 pub mod backup;
+pub mod banner;
 
 /// Limits per save (spec/SPEC-save-hash.md).
 pub const MAX_FILES: usize = 256;

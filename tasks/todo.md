@@ -8,7 +8,7 @@ Verification for every task:
 
 ## Phase 1: titles on the desktop
 
-- [ ] **T1: Desktop reads a title from `banner.bin`.** `save::banner::title(bytes) -> Option<String>`: magic `WIBN`, UTF-16BE at 0x20 (32 units), trimmed at NUL; subtitle at 0x60. Tests: a fixture banner, a short or garbage file → None. *Files: `src/save/banner.rs`, `src/save/mod.rs`. S*
+- [x] **T1: Desktop reads a title from `banner.bin`.** `save::banner::title(bytes) -> Option<String>`: magic `WIBN`, UTF-16BE at 0x20 (32 units), trimmed at NUL; subtitle at 0x60. Tests: a fixture banner, a short or garbage file → None. *Files: `src/save/banner.rs`, `src/save/mod.rs`. S*
 - [ ] **T2: GameTDB XML parse.** `games::tdb::parse(xml, lang) -> HashMap<ID4, GameInfo{title, region, developer, publisher, year, genres, players, online_players, rating}>`. Keeps the first `<game>` per ID4; locale is `lang`, then EN, then the `name` attribute. Tests: a fixture with RSPE01 plus an RMCE02 hack after RMCE01, a missing ES locale, and an empty field. *Files: `src/games/mod.rs`, `src/games/tdb.rs`, `src/main.rs` (mod). M*
 - [ ] **T3: Download, cache and lookup.**
   - A background thread at startup: if `<app data>/gametdb/wiitdb.xml` is missing or older than 30 days, download `wiitdb.zip?LANG=..`, unzip to a temp file and rename it into place. Errors are logged and the old copy is kept.
