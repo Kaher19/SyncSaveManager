@@ -7,6 +7,8 @@
 #include <vector>
 
 bool nandInit();
+// Lifts IOS NAND permission checks; returns how many places were patched, -1 if AHBPROT is on.
+int nandUnlock();
 
 struct NandAttr
 {

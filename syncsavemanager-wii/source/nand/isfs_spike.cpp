@@ -1,4 +1,5 @@
 #include "nand/isfs_spike.h"
+#include "nand/isfs.h"
 
 #include <gccore.h>
 #include <malloc.h>
@@ -141,6 +142,7 @@ bool runIsfsSpike()
 	LOG("IOS %d rev %d, AHBPROT %s", (int)IOS_GetVersion(), (int)IOS_GetRevision(),
 		*(vu32*)0xCD800064 == 0xFFFFFFFF ? "disabled (full access)" : "enabled");
 
+	LOG("permission patch: %d", nandUnlock());
 	s32 r = ISFS_Initialize();
 	LOG("ISFS_Initialize: %d", (int)r);
 

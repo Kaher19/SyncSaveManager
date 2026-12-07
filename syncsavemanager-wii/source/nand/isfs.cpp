@@ -3,17 +3,45 @@
 #include <algorithm>
 #include <gccore.h>
 #include <malloc.h>
+#include <ogc/machine/processor.h>
 #include <stdio.h>
 #include <string.h>
 
 AlignedBuf::AlignedBuf(size_t n) : p((u8*)memalign(32, (n + 31) & ~31)), size(p ? n : 0) {}
 AlignedBuf::~AlignedBuf() { free(p); }
 
+// IOS still checks NAND permissions per title even with AHBPROT off: without this, every other game's data/
+// reads as "permission denied" on a real Wii (Dolphin doesn't check). Patch the running IOS's FS permission
+// check in MEM2 (the known libruntimeiospatch byte pattern). Lasts until the next IOS reload.
+int nandUnlock()
+{
+	if (read32(0x0D800064) != 0xFFFFFFFF)
+		return -1; // AHBPROT on: no access to IOS memory (meta.xml needs <ahb_access/>)
+	write16(0x0D8B420A, 0); // drop MEM2 protection so IOS code is writable
+	static const u8 from[] = {0x42, 0x8B, 0xD0, 0x01, 0x25, 0x66};
+	static const u8 to[] = {0x42, 0x8B, 0xE0, 0x01, 0x25, 0x66};
+	int patched = 0;
+	for (u8* p = (u8*)*(u32*)0x80003134; p < (u8*)0x94000000 - sizeof(from); p++)
+	{
+		if (memcmp(p, from, sizeof(from)) == 0)
+		{
+			memcpy(p, to, sizeof(to));
+			DCFlushRange(p, sizeof(to));
+			patched++;
+			p += sizeof(to);
+		}
+	}
+	return patched;
+}
+
 bool nandInit()
 {
 	static bool done = false;
 	if (!done)
+	{
+		nandUnlock();
 		done = ISFS_Initialize() >= 0;
+	}
 	return done;
 }
 
