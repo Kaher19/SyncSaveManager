@@ -22,7 +22,7 @@ See `tasks/todo.md` for acceptance criteria per task.
 - [x] T1: `banner.bin` title decode (desktop)
 - [x] T2: GameTDB XML parse into ID4 → GameInfo
 - [x] T3: GameTDB download and 30-day cache, with the `games::info` lookup
-- [ ] T4: Desktop table with title and details columns, plus Pair wording
+- [x] T4: Desktop table with title and details columns, plus Pair wording
 
 ### Checkpoint A: `cargo test`, Windows build, screenshot of the table
 

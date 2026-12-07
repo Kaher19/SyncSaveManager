@@ -24,6 +24,23 @@ pub struct Row {
     pub state: State,
     pub pc_hash: Option<String>,
     pub wii: Option<String>,
+    pub game: crate::games::GameInfo,
+}
+
+/// GameTDB genre keys ("sports,party,baseball") as "Sports, Party": the first two, capitalized.
+fn genres_text(genres: &str) -> String {
+    let cap = |g: &str| g.chars().next().map(|c| c.to_uppercase().collect::<String>() + &g[c.len_utf8()..]).unwrap_or_default();
+    let out: Vec<String> = genres.split(',').map(str::trim).filter(|g| !g.is_empty()).take(2).map(cap).collect();
+    if out.is_empty() { "—".into() } else { out.join(", ") }
+}
+
+/// "4", "4 · 12 online", or "—" when GameTDB doesn't say.
+fn players_text(g: &crate::games::GameInfo) -> String {
+    match (g.players, g.online_players) {
+        (0, 0) => "—".into(),
+        (p, 0) => p.to_string(),
+        (p, o) => format!("{p} · {}", trf("%s online", o)),
+    }
 }
 
 /// Recomputes the rows every few seconds off the UI thread (hashing every save isn't free).
@@ -53,7 +70,8 @@ fn compute_rows(ctx: &Ctx) -> Vec<Row> {
             let base = st.get(&format!("base_cloud.{id}")).map(String::as_str);
             // The PC's own view: the Wii's state comes from its last CHECK.
             let state = decide(&Input { pc: pc.as_deref(), cloud: cloud.as_view(), base_cloud: base, ..Default::default() }).state;
-            Row { wii: wii.get(&id).cloned(), id, state, pc_hash: pc }
+            let game = crate::games::info(&id, &dolphin::titles_dir(&ctx.dolphin));
+            Row { wii: wii.get(&id).cloned(), id, state, pc_hash: pc, game }
         })
         .collect()
 }
@@ -180,7 +198,7 @@ impl Gui {
             let left = ctx.pairing().remaining();
             if let Some(left) = left {
                 ui.add_enabled(false, egui::Button::new(format!("{} ({})", tr("Allow new console"), mm_ss(left))));
-                ui.label(RichText::new(tr("Waiting for a Wii: press 2 on it to pair.")).color(theme::TURQUOISE));
+                ui.label(RichText::new(tr("Waiting for a Wii: click Pair on it.")).color(theme::TURQUOISE));
             } else if ui.button(tr("Allow new console")).clicked() {
                 ctx.pairing().open();
             }
@@ -457,6 +475,13 @@ impl eframe::App for Gui {
                     ui.label(format!("SyncSaveManager {}", env!("CARGO_PKG_VERSION")));
                     ui.label(tr("Not affiliated with Nintendo or the Dolphin project."));
                     ui.label(RichText::new(tr("Font: Space Grotesk (SIL Open Font License).")).color(muted));
+                    let date = crate::games::db_date()
+                        .and_then(|d| d.duration_since(std::time::UNIX_EPOCH).ok())
+                        .map(|d| crate::save::backup::timestamp(d.as_secs())[..10].to_string());
+                    ui.label(RichText::new(match date {
+                        Some(d) => trf("Game data: GameTDB (%s)", d),
+                        None => tr("Game data: GameTDB (not downloaded yet)").to_string(),
+                    }).color(muted));
                 });
                 let n = self.notice.lock().unwrap_or_else(|e| e.into_inner()).clone();
                 if !n.is_empty() {
@@ -476,10 +501,14 @@ impl eframe::App for Gui {
                     ui.label(RichText::new(tr("No saves yet in Dolphin or Google Drive.")).color(muted));
                     return;
                 }
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    egui::Grid::new("games").num_columns(5).spacing([24.0, 10.0]).striped(false).show(ui, |ui| {
+                egui::ScrollArea::both().show(ui, |ui| {
+                    egui::Grid::new("games").num_columns(9).spacing([24.0, 10.0]).striped(false).show(ui, |ui| {
                         ui.label(RichText::new(tr("State")).color(muted));
                         ui.label(RichText::new(tr("Game")).color(muted));
+                        ui.label(RichText::new(tr("Publisher")).color(muted));
+                        ui.label(RichText::new(tr("Year")).color(muted));
+                        ui.label(RichText::new(tr("Genre")).color(muted));
+                        ui.label(RichText::new(tr("Players")).color(muted));
                         ui.label(RichText::new("SHA-256").color(muted));
                         ui.label(RichText::new(tr("Wii (last check)")).color(muted));
                         ui.label("");
@@ -492,7 +521,16 @@ impl eframe::App for Gui {
                                 let text = RichText::new(tr(label));
                                 ui.label(if dark { text.color(color) } else { text });
                             });
-                            ui.label(RichText::new(&r.id).monospace());
+                            ui.vertical(|ui| {
+                                ui.add(egui::Label::new(RichText::new(&r.game.title).strong()).wrap_mode(egui::TextWrapMode::Extend));
+                                let sub = if r.game.region.is_empty() { r.id.clone() } else { format!("{} · {}", r.id, r.game.region) };
+                                ui.add(egui::Label::new(RichText::new(sub).monospace().small().color(muted)).wrap_mode(egui::TextWrapMode::Extend));
+                            });
+                            let or_dash = |s: &str| if s.is_empty() { "—".to_string() } else { s.to_string() };
+                            ui.label(or_dash(&r.game.publisher));
+                            ui.label(or_dash(&r.game.year));
+                            ui.label(genres_text(&r.game.genres));
+                            ui.label(players_text(&r.game));
                             ui.label(RichText::new(r.pc_hash.as_deref().map_or("—", |h| &h[..8])).monospace().color(muted));
                             match r.wii.as_deref().and_then(state_from_wire) {
                                 Some(w) => {
@@ -560,7 +598,7 @@ pub fn run(dolphin: std::io::Result<PathBuf>) -> std::io::Result<()> {
         Err(e) => return Err(e),
     };
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../assets/icons/icon-256.png")).ok();
-    let mut viewport = egui::ViewportBuilder::default().with_title("SyncSaveManager").with_inner_size([760.0, 520.0]);
+    let mut viewport = egui::ViewportBuilder::default().with_title("SyncSaveManager").with_inner_size([1040.0, 560.0]);
     if let Some(i) = icon {
         viewport = viewport.with_icon(Arc::new(i));
     }
@@ -603,6 +641,16 @@ pub fn run(dolphin: std::io::Result<PathBuf>) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn game_detail_columns() {
+        use crate::games::GameInfo;
+        assert_eq!(super::genres_text("sports,party,baseball"), "Sports, Party");
+        assert_eq!(super::genres_text(""), "—");
+        assert_eq!(super::players_text(&GameInfo { players: 4, ..Default::default() }), "4");
+        assert!(super::players_text(&GameInfo { players: 4, online_players: 12, ..Default::default() }).starts_with("4 · 12 "));
+        assert_eq!(super::players_text(&GameInfo::default()), "—");
+    }
+
     #[test]
     fn countdown_rounds_up() {
         use std::time::Duration;

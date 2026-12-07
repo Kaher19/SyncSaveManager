@@ -15,7 +15,7 @@ Verification for every task:
   - `games::info(id, dolphin save dir)`: GameTDB → `banner.bin` → ID.
   - Tests: the staleness decision; lookup order with a fake DB and a fake save.
   - *Files: `src/games/mod.rs`, `src/main.rs`. M*
-- [ ] **T4: Desktop table.**
+- [x] **T4: Desktop table.**
   - Columns: State · Title (ID4 + region muted under it) · Publisher · Year · Genre · Players · SHA-256 · Wii · actions.
   - Footer "Game data: GameTDB (date)".
   - The pairing wait text says "click Pair on it".
