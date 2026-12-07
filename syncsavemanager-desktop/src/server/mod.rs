@@ -26,9 +26,15 @@ pub struct Ctx {
     pub cloud_kick: std::sync::atomic::AtomicBool,
     /// The state each game got in the last CHECK from a Wii this session (shown by the window).
     pub last_wii: Mutex<std::collections::HashMap<String, String>>,
+    /// The last Wii that searched for or connected to this PC, and when (shown by the window).
+    pub wii_seen: Mutex<Option<(std::net::IpAddr, std::time::Instant)>>,
 }
 
 impl Ctx {
+    pub fn saw_wii(&self, ip: std::net::IpAddr) {
+        *self.wii_seen.lock().unwrap_or_else(|e| e.into_inner()) = Some((ip, std::time::Instant::now()));
+    }
+
     pub fn new(dolphin: PathBuf, app_data: PathBuf, use_keyring: bool) -> Self {
         Ctx {
             dolphin,
@@ -39,6 +45,7 @@ impl Ctx {
             cloud: Mutex::default(),
             cloud_kick: Default::default(),
             last_wii: Mutex::default(),
+            wii_seen: Mutex::default(),
         }
     }
 
@@ -73,6 +80,9 @@ pub fn serve_on(listener: TcpListener, ctx: Arc<Ctx>) -> io::Result<()> {
     for stream in listener.incoming() {
         let stream = stream?;
         let ctx = ctx.clone();
+        if let Ok(a) = stream.peer_addr() {
+            ctx.saw_wii(a.ip());
+        }
         std::thread::spawn(move || {
             let peer = stream.peer_addr().map(|a| a.to_string()).unwrap_or_default();
             if let Err(e) = session(stream, &ctx) {

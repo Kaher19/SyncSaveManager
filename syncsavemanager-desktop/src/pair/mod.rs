@@ -42,6 +42,11 @@ impl Pairing {
         self.attempt = None;
     }
 
+    /// Time left in the pairing window, None when closed.
+    pub fn remaining(&self) -> Option<Duration> {
+        self.open_until.and_then(|t| t.checked_duration_since(Instant::now())).filter(|d| !d.is_zero())
+    }
+
     pub fn is_open(&self) -> bool {
         self.open_until.is_some_and(|t| Instant::now() < t)
     }
@@ -116,6 +121,15 @@ impl Pairing {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn remaining_counts_down_and_closes() {
+        let mut p = super::Pairing::default();
+        assert!(p.remaining().is_none());
+        p.open();
+        let left = p.remaining().unwrap();
+        assert!(left <= super::WINDOW && left > super::WINDOW - std::time::Duration::from_secs(5));
+    }
+
     use super::exchange::{self, hex, unhex};
     use crate::server::tests::{fixture_dolphin, line, start};
     use std::io::Write;

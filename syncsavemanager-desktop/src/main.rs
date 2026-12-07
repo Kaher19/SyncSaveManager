@@ -81,11 +81,6 @@ fn list(user: &std::path::Path) -> std::io::Result<()> {
 /// Starts discovery, the TCP server and the cloud worker; shared by `serve` and the window.
 pub fn start_services(dolphin: PathBuf) -> std::io::Result<std::sync::Arc<server::Ctx>> {
     let udp = UdpSocket::bind(("0.0.0.0", server::discovery::PORT))?;
-    std::thread::spawn(|| {
-        if let Err(e) = server::discovery::run(udp, server::TCP_PORT) {
-            eprintln!("discovery stopped: {e}");
-        }
-    });
     let listener = std::net::TcpListener::bind(("0.0.0.0", server::TCP_PORT))?;
     println!(
         "serving {} on tcp/{} (discovery on udp/{})",
@@ -97,6 +92,12 @@ pub fn start_services(dolphin: PathBuf) -> std::io::Result<std::sync::Arc<server
         println!("Google Drive: not available in this build (no OAuth client ID; see oauth.env.example)");
     }
     let ctx = std::sync::Arc::new(server::Ctx::new(dolphin, save::backup::app_data_dir(), true));
+    let c = ctx.clone();
+    std::thread::spawn(move || {
+        if let Err(e) = server::discovery::run(udp, server::TCP_PORT, |ip| c.saw_wii(ip)) {
+            eprintln!("discovery stopped: {e}");
+        }
+    });
     if cloud::oauth_client().is_some() {
         let c = ctx.clone();
         std::thread::spawn(move || cloud::worker::run(&c));

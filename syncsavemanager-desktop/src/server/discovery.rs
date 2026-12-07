@@ -22,13 +22,14 @@ pub fn host_name() -> String {
 }
 
 /// Answers HELLOs forever.
-pub fn run(sock: UdpSocket, tcp_port: u16) -> std::io::Result<()> {
+pub fn run(sock: UdpSocket, tcp_port: u16, seen: impl Fn(std::net::IpAddr)) -> std::io::Result<()> {
     let host = host_name();
     let mut buf = [0u8; 512];
     loop {
         let (n, from) = sock.recv_from(&mut buf)?;
         if let Some(reply) = reply_for(&buf[..n], tcp_port, &host) {
             println!("discovery: HELLO from {from}");
+            seen(from.ip());
             sock.send_to(reply.as_bytes(), from)?;
         }
     }

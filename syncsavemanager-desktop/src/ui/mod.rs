@@ -143,6 +143,10 @@ struct Gui {
     glyphs: Vec<((State, bool), TextureHandle)>,
     mark: TextureHandle,
     hide_on_close: bool,
+    /// Asking "minimize to tray or exit?" after the window's close button.
+    close_prompt: bool,
+    /// This PC's LAN address, for entering it on the Wii by hand.
+    pc_ip: Option<std::net::IpAddr>,
     frames: u32,
     /// Result of the last background action, shown at the bottom.
     notice: Arc<Mutex<String>>,
@@ -173,8 +177,10 @@ impl Gui {
     fn actions(&self, ui: &mut egui::Ui, ctx: &Arc<Ctx>) {
         let busy = self.busy.load(std::sync::atomic::Ordering::SeqCst);
         ui.horizontal(|ui| {
-            if ctx.pairing().is_open() {
-                ui.label(RichText::new(tr("Waiting for a Wii: press 2 on it to pair.")).color(theme::MUTED));
+            let left = ctx.pairing().remaining();
+            if let Some(left) = left {
+                ui.add_enabled(false, egui::Button::new(format!("{} ({})", tr("Allow new console"), mm_ss(left))));
+                ui.label(RichText::new(tr("Waiting for a Wii: press 2 on it to pair.")).color(theme::TURQUOISE));
             } else if ui.button(tr("Allow new console")).clicked() {
                 ctx.pairing().open();
             }
@@ -220,6 +226,44 @@ impl Gui {
                 self.set_notice(e.to_string());
             }
         });
+    }
+
+    /// Close button: keep running in the tray (the Wii can still sync) or quit.
+    #[cfg(any(windows, target_os = "macos"))]
+    fn close_dialog(&mut self, ectx: &egui::Context) {
+        let mut choice = None;
+        let r = egui::Modal::new(egui::Id::unique("close")).show(ectx, |ui| {
+            ui.set_max_width(380.0);
+            ui.label(RichText::new(tr("Close SyncSaveManager?")).size(18.0).strong());
+            ui.add_space(4.0);
+            ui.label(tr("In the tray it keeps running, so your Wii and Google Drive can still sync."));
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                if ui.button(RichText::new(tr("Minimize to tray")).strong()).clicked() {
+                    choice = Some(true);
+                }
+                if ui.button(tr("Exit")).clicked() {
+                    choice = Some(false);
+                }
+                if ui.button(tr("Cancel")).clicked() {
+                    self.close_prompt = false;
+                }
+            });
+        });
+        if r.should_close() {
+            self.close_prompt = false;
+        }
+        match choice {
+            Some(true) => {
+                self.close_prompt = false;
+                ectx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            }
+            Some(false) => {
+                tray::QUIT.store(true, std::sync::atomic::Ordering::SeqCst);
+                ectx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            None => {}
+        }
     }
 
     /// The comparison-code dialog while a Wii waits for approval (§16.3).
@@ -303,6 +347,20 @@ pub fn mode_label(m: Mode) -> &'static str {
     }
 }
 
+/// The address other devices on the LAN reach this PC at. Connecting a UDP socket sends nothing;
+/// it only asks the OS which interface would carry traffic to the internet.
+fn local_ip() -> Option<std::net::IpAddr> {
+    let s = std::net::UdpSocket::bind(("0.0.0.0", 0)).ok()?;
+    s.connect(("8.8.8.8", 80)).ok()?;
+    Some(s.local_addr().ok()?.ip()).filter(|ip| !ip.is_loopback() && !ip.is_unspecified())
+}
+
+/// "2:05" for the pairing countdown.
+fn mm_ss(d: Duration) -> String {
+    let s = d.as_secs_f32().ceil() as u64;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
 fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
@@ -316,7 +374,11 @@ impl eframe::App for Gui {
         let quitting = false;
         if self.hide_on_close && !quitting && ectx.input(|i| i.viewport().close_requested()) {
             ectx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            ectx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.close_prompt = true;
+        }
+        #[cfg(any(windows, target_os = "macos"))]
+        if self.close_prompt {
+            self.close_dialog(&ectx);
         }
         ectx.request_repaint_after(Duration::from_secs(1));
         self.debug_screenshot(&ectx);
@@ -350,6 +412,28 @@ impl eframe::App for Gui {
                     line += &format!("  ·  {a}");
                 }
                 ui.label(RichText::new(line).color(muted));
+                let seen = *ctx.wii_seen.lock().unwrap_or_else(|e| e.into_inner());
+                ui.horizontal(|ui| {
+                    if let Some(ip) = self.pc_ip {
+                        ui.label(RichText::new(format!("{}: {ip}", tr("This PC"))).strong()).on_hover_text(tr("Enter this address on the Wii if it can't find the PC."));
+                        ui.label(RichText::new("·").color(muted));
+                    }
+                    match seen {
+                        Some((ip, at)) => {
+                            let when = i18n::ago(now(), now().saturating_sub(at.elapsed().as_secs()));
+                            ui.label(RichText::new(format!("{}: {ip} ({when})", tr("Last Wii contact"))).color(muted));
+                        }
+                        None => {
+                            ui.label(RichText::new(tr("No Wii has contacted this PC yet")).color(theme::CORAL));
+                        }
+                    }
+                });
+                if seen.is_none() {
+                    ui.label(
+                        RichText::new(tr("If the Wii keeps looking for the PC: check both are on the same network, allow SyncSaveManager in the firewall for private networks (UDP 48200, TCP 48201), or enter this PC's address on the Wii."))
+                            .color(muted),
+                    );
+                }
                 if let Some((msg, id)) = activity {
                     ui.horizontal(|ui| {
                         ui.spinner();
@@ -511,8 +595,19 @@ pub fn run(dolphin: std::io::Result<PathBuf>) -> std::io::Result<()> {
             let hide_on_close = tray::install(e.clone());
             #[cfg(not(any(windows, target_os = "macos")))]
             let hide_on_close = false;
-            Ok(Box::new(Gui { screen, glyphs, mark, hide_on_close, frames: 0, notice: Default::default(), busy: Default::default() }))
+            Ok(Box::new(Gui { screen, glyphs, mark, hide_on_close, close_prompt: false, pc_ip: local_ip(), frames: 0, notice: Default::default(), busy: Default::default() }))
         }),
     )
     .map_err(|e| std::io::Error::other(e.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn countdown_rounds_up() {
+        use std::time::Duration;
+        assert_eq!(super::mm_ss(Duration::from_secs(120)), "2:00");
+        assert_eq!(super::mm_ss(Duration::from_millis(64_200)), "1:05");
+        assert_eq!(super::mm_ss(Duration::from_millis(300)), "0:01");
+    }
 }
