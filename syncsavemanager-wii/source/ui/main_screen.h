@@ -12,7 +12,7 @@ protected:
 	void build(const AppSnapshot& s) override;
 
 private:
-	static const int kRows = 6, kListY = 80, kRowH = 40;
+	static const int kRows = 6, kListY = 98, kRowH = 38;
 	int first = 0; // first visible game
 	GuiButton* sync = nullptr;
 	GuiButton* refresh = nullptr;

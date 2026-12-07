@@ -6,7 +6,7 @@
 
 **Keep your Wii game saves in sync between a Homebrew Channel Wii, Dolphin on your PC, and Google Drive.**
 
-![Version](https://img.shields.io/badge/version-1.0.4-2DD4BF?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.1.0-2DD4BF?style=flat-square)
 ![Wii](https://img.shields.io/badge/Wii-Homebrew%20Channel-5560C9?style=flat-square)
 ![Windows](https://img.shields.io/badge/Windows-supported-5560C9?style=flat-square&logo=windows&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-supported-5560C9?style=flat-square&logo=linux&logoColor=white)
@@ -28,6 +28,8 @@
 - 🔄 **Three-way sync**: Wii ↔ PC (Dolphin) ↔ Google Drive, decided by content hash, not by dates.
 - 🛡️ **Safe by design**: every overwrite is backed up first, and conflicts are never resolved automatically.
 - 🎮 **No typing on the Wii**: the console finds the PC by itself and pairs with a 6-digit code you just compare.
+- 🖱️ **Point and click**: every action on the Wii is an on-screen button for the Wii Remote pointer (the D-pad works too), with a hint line that says what it does.
+- 🏷️ **Game names, not codes**: titles and details from [GameTDB](https://www.gametdb.com), with the save's own banner as an offline fallback.
 - 🔐 **Paired and authenticated**: X25519 pairing plus mutual HMAC authentication on every session.
 - ☁️ **Your own Drive**: saves go to a visible `SyncSaveManager/` folder, with access only to files the app created (`drive.file`).
 - ⬆️ **Self-updating Wii app**: the PC offers newer versions to the console, with a verified hash and rollback.
@@ -68,7 +70,7 @@ flowchart LR
 ## 🚀 First run (no typing on the Wii)
 
 1. ☁️ On the PC, click **Connect Google Drive** and sign in (optional; without it, saves sync Wii ↔ PC only).
-2. 🤝 Click **Allow new console**, open SyncSaveManager on the Wii, and press **2**.
+2. 🤝 Click **Allow new console**, open SyncSaveManager on the Wii, and click **Pair**.
 3. ✅ Check that both screens show the same 6-digit code, then click **Approve**.
 
 After that, opening the app on the Wii syncs it. The sync mode (**Automatic**, **Ask first** or **Backup only**) is set on the PC.

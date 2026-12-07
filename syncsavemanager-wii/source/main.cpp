@@ -145,6 +145,7 @@ int main(int, char**)
 		shown->tick(snap);
 		shown->updateHint();
 		shown->window.draw();
+		drawPointers();
 		platform->getVideo()->render();
 		static unsigned frames = 0;
 		if (++frames == 1 || frames == 300)

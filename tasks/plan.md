@@ -40,7 +40,7 @@ See `tasks/todo.md` for acceptance criteria per task.
 
 ### Checkpoint C: mock `.dol` in Dolphin, everything works with the pointer only and with the D-pad only
 
-- [ ] T11: Release 1.1.0: version everywhere, spec status, artifacts copied
+- [x] T11: Release 1.1.0: version everywhere, spec status, artifacts copied
 
 ## Risks and Mitigations
 

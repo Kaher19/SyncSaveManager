@@ -24,6 +24,13 @@ void MainScreen::build(const AppSnapshot& s)
 	buildHeader(window, owned, s);
 	rows.clear();
 	int n = (int)s.games.size();
+	if (n > 0)
+	{
+		// Column header: fixed above the list (only the rows scroll).
+		addText("State", 14, kMuted, 36, kListY - 20);
+		addText("Game", 14, kMuted, 206, kListY - 20);
+		addText("SHA-256", 14, kMuted, 496, kListY - 20);
+	}
 	if (first > n - kRows)
 		first = n > kRows ? n - kRows : 0;
 	for (int i = 0; i < kRows && first + i < n; i++)
@@ -41,10 +48,10 @@ void MainScreen::build(const AppSnapshot& s)
 		}
 		GuiImage* icon = add<GuiImage>(stateGlyph(st.icon));
 		icon->setAlignment(ALIGN_H::LEFT, ALIGN_V::TOP);
-		icon->setPosition(36, y + 8);
-		addText(st.label, 16, st.color, 70, y + 11);
-		window.append(fittedText(owned, g.title.empty() ? g.id : g.title, 18, kSurface, 206, y + 9, 280));
-		addText(g.hash.substr(0, 8), 14, kMuted, 496, y + 12);
+		icon->setPosition(36, y + 7);
+		addText(st.label, 16, st.color, 70, y + 10);
+		window.append(fittedText(owned, g.title.empty() ? g.id : g.title, 18, kSurface, 206, y + 8, 280));
+		addText(g.hash.substr(0, 8), 14, kMuted, 496, y + 11);
 		GuiButton* hit = add<GuiButton>(548, kRowH);
 		hit->setAlignment(ALIGN_H::LEFT, ALIGN_V::TOP);
 		hit->setPosition(24, y);
@@ -58,11 +65,11 @@ void MainScreen::build(const AppSnapshot& s)
 		down = addButton("\xE2\x86\x93", "Scroll the list down.", 580, kListY + (kRows - 1) * kRowH, 40);
 		GuiText* range = owned.make<GuiText>(TrFormat("%d-%d of %d", first + 1, first + (n < kRows ? n : kRows), n).c_str(), 14, px(kMuted));
 		range->setAlignment(ALIGN_H::RIGHT, ALIGN_V::TOP);
-		range->setPosition(-24, kListY + kRows * kRowH + 6);
+		range->setPosition(-24, kListY + kRows * kRowH + 4);
 		window.append(range);
 		std::string line = !s.message.empty() ? s.message : s.haveSummary ? summaryText(s.summary) : "";
 		if (!line.empty())
-			addText(line, 14, kMuted, 36, kListY + kRows * kRowH + 6);
+			addText(line, 14, kMuted, 36, kListY + kRows * kRowH + 4);
 	}
 	resolve = install = nullptr;
 	int x = 24;

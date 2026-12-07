@@ -1,6 +1,6 @@
 # Delta spec: game titles from GameTDB and a pointer-first Wii UI — V1.1.0
 
-Status: planned
+Status: implemented
 
 Changes `SPEC-wii-ui.md`, `SPEC-desktop-ui.md` and `docs/protocol.md`. MINOR bump: a new protocol command that an older peer can ignore.
 

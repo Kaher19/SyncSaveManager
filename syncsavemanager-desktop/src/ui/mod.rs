@@ -34,6 +34,36 @@ fn genres_text(genres: &str) -> String {
     if out.is_empty() { "—".into() } else { out.join(", ") }
 }
 
+const COLUMN_GAP: f32 = 16.0;
+
+/// Table column widths: each column's minimum plus the spare width split by share, so a maximized window is
+/// filled; below the minimums the table scrolls sideways. The last (conflict buttons) column only when needed.
+fn column_widths(available: f32, with_actions: bool) -> [f32; 9] {
+    const MIN: [f32; 9] = [110.0, 170.0, 90.0, 40.0, 120.0, 90.0, 72.0, 150.0, 190.0];
+    const SHARE: [f32; 9] = [0.08, 0.30, 0.14, 0.04, 0.16, 0.08, 0.05, 0.10, 0.05];
+    let n = if with_actions { 9 } else { 8 };
+    let used: f32 = MIN[..n].iter().sum::<f32>() + COLUMN_GAP * (n - 1) as f32;
+    let share: f32 = SHARE[..n].iter().sum();
+    let spare = (available - used).max(0.0);
+    let mut w = [0.0; 9];
+    for i in 0..n {
+        w[i] = MIN[i] + spare * SHARE[i] / share;
+    }
+    w
+}
+
+/// One table cell of exactly `w` × `h` points, content vertically centered (labels truncate past `w`).
+fn cell(ui: &mut egui::Ui, w: f32, h: f32, add: impl FnOnce(&mut egui::Ui)) {
+    ui.allocate_ui_with_layout(egui::vec2(w, h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.set_width(w);
+        ui.set_height(h);
+        add(ui);
+    });
+}
+
+const HEAD_H: f32 = 22.0;
+const ROW_H: f32 = 38.0;
+
 /// "4", "4 · 12 online", or "—" when GameTDB doesn't say.
 fn players_text(g: &crate::games::GameInfo) -> String {
     match (g.players, g.online_players) {
@@ -501,66 +531,70 @@ impl eframe::App for Gui {
                     ui.label(RichText::new(tr("No saves yet in Dolphin or Google Drive.")).color(muted));
                     return;
                 }
-                egui::ScrollArea::both().show(ui, |ui| {
-                    egui::Grid::new("games").num_columns(9).spacing([24.0, 10.0]).striped(false).show(ui, |ui| {
-                        ui.label(RichText::new(tr("State")).color(muted));
-                        ui.label(RichText::new(tr("Game")).color(muted));
-                        ui.label(RichText::new(tr("Publisher")).color(muted));
-                        ui.label(RichText::new(tr("Year")).color(muted));
-                        ui.label(RichText::new(tr("Genre")).color(muted));
-                        ui.label(RichText::new(tr("Players")).color(muted));
-                        ui.label(RichText::new("SHA-256").color(muted));
-                        ui.label(RichText::new(tr("Wii (last check)")).color(muted));
-                        ui.label("");
-                        ui.end_row();
+                // Fixed column widths shared by the header and the rows, so the header can stay put while
+                // the rows scroll: each column's minimum, plus the window's spare width split by share.
+                let any_conflict = rows.iter().any(|r| r.state == State::Conflict);
+                let widths = column_widths(ui.available_width(), any_conflict);
+                let truncated = |ui: &mut egui::Ui, t: RichText| {
+                    ui.add(egui::Label::new(t).wrap_mode(egui::TextWrapMode::Truncate));
+                };
+                egui::ScrollArea::horizontal().show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.x = COLUMN_GAP;
+                    ui.horizontal(|ui| {
+                        let heads = [tr("State"), tr("Game"), tr("Publisher"), tr("Year"), tr("Genre"), tr("Players"), "SHA-256", tr("Wii (last check)"), ""];
+                        for (head, w) in heads.into_iter().zip(widths) {
+                            cell(ui, w, HEAD_H, |ui| truncated(ui, RichText::new(head).color(muted)));
+                        }
+                    });
+                    ui.separator();
+                    egui::ScrollArea::vertical().show(ui, |ui| {
                         for r in rows.iter() {
                             let (label, color) = style(r.state, dark);
                             ui.horizontal(|ui| {
-                                ui.add(egui::Image::new(self.glyph(r.state, dark)).fit_to_exact_size(egui::vec2(20.0, 20.0)));
-                                // On light backgrounds the accents aren't readable as text: navy text, colored icon.
-                                let text = RichText::new(tr(label));
-                                ui.label(if dark { text.color(color) } else { text });
-                            });
-                            ui.vertical(|ui| {
-                                ui.add(egui::Label::new(RichText::new(&r.game.title).strong()).wrap_mode(egui::TextWrapMode::Extend));
-                                let sub = if r.game.region.is_empty() { r.id.clone() } else { format!("{} · {}", r.id, r.game.region) };
-                                ui.add(egui::Label::new(RichText::new(sub).monospace().small().color(muted)).wrap_mode(egui::TextWrapMode::Extend));
-                            });
-                            let or_dash = |s: &str| if s.is_empty() { "—".to_string() } else { s.to_string() };
-                            ui.label(or_dash(&r.game.publisher));
-                            ui.label(or_dash(&r.game.year));
-                            ui.label(genres_text(&r.game.genres));
-                            ui.label(players_text(&r.game));
-                            ui.label(RichText::new(r.pc_hash.as_deref().map_or("—", |h| &h[..8])).monospace().color(muted));
-                            match r.wii.as_deref().and_then(state_from_wire) {
-                                Some(w) => {
-                                    ui.horizontal(|ui| {
+                                cell(ui, widths[0], ROW_H, |ui| {
+                                    ui.add(egui::Image::new(self.glyph(r.state, dark)).fit_to_exact_size(egui::vec2(20.0, 20.0)));
+                                    // On light backgrounds the accents aren't readable as text: navy text, colored icon.
+                                    let text = RichText::new(tr(label));
+                                    truncated(ui, if dark { text.color(color) } else { text });
+                                });
+                                cell(ui, widths[1], ROW_H, |ui| {
+                                    ui.vertical(|ui| {
+                                        truncated(ui, RichText::new(&r.game.title).strong());
+                                        let sub = if r.game.region.is_empty() { r.id.clone() } else { format!("{} · {}", r.id, r.game.region) };
+                                        truncated(ui, RichText::new(sub).monospace().small().color(muted));
+                                    });
+                                });
+                                let or_dash = |s: &str| if s.is_empty() { "—".to_string() } else { s.to_string() };
+                                cell(ui, widths[2], ROW_H, |ui| truncated(ui, RichText::new(or_dash(&r.game.publisher))));
+                                cell(ui, widths[3], ROW_H, |ui| truncated(ui, RichText::new(or_dash(&r.game.year))));
+                                cell(ui, widths[4], ROW_H, |ui| truncated(ui, RichText::new(genres_text(&r.game.genres))));
+                                cell(ui, widths[5], ROW_H, |ui| truncated(ui, RichText::new(players_text(&r.game))));
+                                cell(ui, widths[6], ROW_H, |ui| truncated(ui, RichText::new(r.pc_hash.as_deref().map_or("—", |h| &h[..8])).monospace().color(muted)));
+                                cell(ui, widths[7], ROW_H, |ui| match r.wii.as_deref().and_then(state_from_wire) {
+                                    Some(w) => {
                                         ui.add(egui::Image::new(self.glyph(w, dark)).fit_to_exact_size(egui::vec2(16.0, 16.0)));
-                                        ui.label(tr(style(w, dark).0));
+                                        truncated(ui, RichText::new(tr(style(w, dark).0)));
+                                    }
+                                    None => truncated(ui, RichText::new("—").color(muted)),
+                                });
+                                if r.state == State::Conflict {
+                                    let busy = self.busy.load(std::sync::atomic::Ordering::SeqCst);
+                                    cell(ui, widths[8], ROW_H, |ui| {
+                                        ui.spacing_mut().item_spacing.x = 8.0;
+                                        // Destructive (overwrites one side): coral, per the design system.
+                                        let keep_pc = ui.add_enabled(!busy, egui::Button::new(RichText::new(tr("Keep PC")).color(theme::CORAL))).clicked();
+                                        let keep_cloud = ui.add_enabled(!busy, egui::Button::new(RichText::new(tr("Keep cloud")).color(theme::CORAL))).clicked();
+                                        if (keep_pc || keep_cloud) && let Screen::Running { ctx, .. } = &self.screen {
+                                            let (c, id) = (ctx.clone(), r.id.clone());
+                                            self.spawn(ui.ctx(), move || match crate::cloud::worker::resolve(&c, &id, keep_pc) {
+                                                Ok(()) => trf("%s resolved; the replaced copy was backed up.", id),
+                                                Err(e) => format!("{id}: {e}"),
+                                            });
+                                        }
                                     });
                                 }
-                                None => {
-                                    ui.label(RichText::new("—").color(muted));
-                                }
-                            }
-                            if r.state == State::Conflict {
-                                let busy = self.busy.load(std::sync::atomic::Ordering::SeqCst);
-                                ui.horizontal(|ui| {
-                                    // Destructive (overwrites one side): coral, per the design system.
-                                    let keep_pc = ui.add_enabled(!busy, egui::Button::new(RichText::new(tr("Keep PC")).color(theme::CORAL))).clicked();
-                                    let keep_cloud = ui.add_enabled(!busy, egui::Button::new(RichText::new(tr("Keep cloud")).color(theme::CORAL))).clicked();
-                                    if (keep_pc || keep_cloud) && let Screen::Running { ctx, .. } = &self.screen {
-                                        let (c, id) = (ctx.clone(), r.id.clone());
-                                        self.spawn(ui.ctx(), move || match crate::cloud::worker::resolve(&c, &id, keep_pc) {
-                                            Ok(()) => trf("%s resolved; the replaced copy was backed up.", id),
-                                            Err(e) => format!("{id}: {e}"),
-                                        });
-                                    }
-                                });
-                            } else {
-                                ui.label("");
-                            }
-                            ui.end_row();
+                            });
+                            ui.add_space(2.0);
                         }
                     });
                 });
@@ -649,6 +683,16 @@ mod tests {
         assert_eq!(super::players_text(&GameInfo { players: 4, ..Default::default() }), "4");
         assert!(super::players_text(&GameInfo { players: 4, online_players: 12, ..Default::default() }).starts_with("4 · 12 "));
         assert_eq!(super::players_text(&GameInfo::default()), "—");
+    }
+
+    #[test]
+    fn columns_fill_the_window_and_keep_their_minimums() {
+        let gaps = super::COLUMN_GAP * 7.0;
+        let w = super::column_widths(1700.0, false);
+        assert!((w.iter().sum::<f32>() + gaps - 1700.0).abs() < 0.5);
+        assert_eq!(w[8], 0.0);
+        let narrow = super::column_widths(300.0, true);
+        assert_eq!((narrow[1], narrow[8]), (170.0, 190.0)); // below the minimums: scroll, don't squash
     }
 
     #[test]

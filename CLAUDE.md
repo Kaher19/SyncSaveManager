@@ -40,7 +40,7 @@ Facts that cut across both sides:
 ## Naming and licensing constraints
 
 - The product is **SyncSaveManager**. Never use "Wii" in product, package or binary names, or the old names WiiSync / WiiSyncSaves. Component names: `syncsavemanager-desktop`, `syncsavemanager-wii`, SD folder `apps/syncsavemanager/`, Drive folder `SyncSaveManager/`, keyring service `SyncSaveManager`.
-- The Wii app will be GPL (because of libgui). Don't copy code from Savegame Manager GX (GPLv2, and possibly incompatible with libgui's GPL version); use it only as a functional reference. Don't reuse libgui's template art or music, or any Nintendo assets.
+- The Wii app will be GPL (because of libgui). Don't copy code from Savegame Manager GX (GPLv2, and possibly incompatible with libgui's GPL version); use it only as a functional reference. Don't reuse libgui's template art or music, or any Nintendo assets. The one exception, chosen by the owner, is libgui's `player1..4_point.png` pointer hands.
 
 ## Versioning
 

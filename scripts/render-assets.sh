@@ -15,6 +15,7 @@ for s in up-to-date pending-upload pending-download conflict unverified no-cloud
 	render "assets/icons/state-$s.svg" "syncsavemanager-wii/data/state_$(echo "$s" | tr - _).png" 24 24
 done
 
+
 echo "Wii header mark:"
 render assets/brand/mark.svg syncsavemanager-wii/data/mark.png 40 40
 

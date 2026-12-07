@@ -4,7 +4,12 @@
 #include <stdlib.h>
 
 #include "es_mo.h"
+#include "drivers/InputController.h"
 #include "mark_png.h"
+#include "player1_point_png.h"
+#include "player2_point_png.h"
+#include "player3_point_png.h"
+#include "player4_point_png.h"
 #include "state_conflict_png.h"
 #include "state_no_cloud_png.h"
 #include "state_pending_download_png.h"
@@ -15,6 +20,9 @@
 GuiTrigger trigA, trigB;
 static GuiImageData* glyphs[6];
 static GuiImageData* mark;
+static GuiImageData* pointerData[4];
+static GuiWindow* pointerLayer;
+static GuiImage* pointers[4];
 
 void uiInit()
 {
@@ -25,6 +33,16 @@ void uiInit()
 	for (int i = 0; i < 6; i++)
 		glyphs[i] = new GuiImageData(pngs[i]);
 	mark = new GuiImageData(mark_png);
+	const uint8_t* hands[4] = {player1_point_png, player2_point_png, player3_point_png, player4_point_png};
+	pointerLayer = new GuiWindow(640, 480);
+	for (int i = 0; i < 4; i++)
+	{
+		pointerData[i] = new GuiImageData(hands[i]);
+		pointers[i] = new GuiImage(pointerData[i]);
+		pointers[i]->setAlignment(ALIGN_H::LEFT, ALIGN_V::TOP);
+		pointers[i]->setVisible(false);
+		pointerLayer->append(pointers[i]);
+	}
 	if (CONF_GetLanguage() == CONF_LANG_SPANISH)
 		textTranslator->loadLanguage(es_mo, es_mo_size);
 	trigA.setPrimaryTrigger();
@@ -33,6 +51,22 @@ void uiInit()
 
 GuiImageData* stateGlyph(StateIcon icon) { return glyphs[(int)icon]; }
 GuiImageData* markImage() { return mark; }
+
+void drawPointers()
+{
+	for (int i = 0; i < 4; i++)
+	{
+		const InputPadData* d = controller[i] ? &controller[i]->getPadData() : nullptr;
+		bool on = d && d->validPointer && !d->isTouch;
+		pointers[i]->setVisible(on);
+		if (on) // libgui's player pointers: centered on the cursor and turned with the remote, as its template does
+		{
+			pointers[i]->setPosition((int)d->cursor_x - pointers[i]->getWidth() / 2, (int)d->cursor_y - pointers[i]->getHeight() / 2);
+			pointers[i]->setAngle(d->cursor_angle);
+		}
+	}
+	pointerLayer->draw();
+}
 
 GuiText* text(Owned& o, const std::string& msgid, int size, Rgba color, int x, int y)
 {
@@ -73,8 +107,12 @@ GuiButton* button(Owned& o, const std::string& label, int x, int y, int w, Rgba 
 	bg->setPaint(GuiPaint().color(px(fill)));
 	GuiShape* focus = o.make<GuiShape>(w, h);
 	focus->setCapsule();
-	focus->setPaint(GuiPaint().color(px(fill)).stroke(3, px(kTurquoise)));
-	GuiText* text = o.make<GuiText>(Tr(label.c_str()), 18, px(kSurface));
+	// Focus ring: turquoise, or surface on turquoise/coral buttons where turquoise wouldn't show.
+	focus->setPaint(GuiPaint().color(px(fill)).stroke(3, px(fill.r == kIndigo.r && fill.g == kIndigo.g ? kTurquoise : kSurface)));
+	// Coral and turquoise fills are light: navy text on them (spec/design-system.md, "Contrast").
+	bool light = (fill.r == kCoral.r && fill.g == kCoral.g && fill.b == kCoral.b) ||
+	             (fill.r == kTurquoise.r && fill.g == kTurquoise.g && fill.b == kTurquoise.b);
+	GuiText* text = o.make<GuiText>(Tr(label.c_str()), 18, px(light ? kNavy : kSurface));
 	GuiButton* b = o.make<GuiButton>(w, h);
 	b->setAlignment(ALIGN_H::LEFT, ALIGN_V::TOP);
 	b->setPosition(x, y);

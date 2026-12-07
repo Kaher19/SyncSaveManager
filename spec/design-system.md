@@ -78,9 +78,10 @@ Both base variants are shown on light and dark backgrounds on the sheet. The ind
 - **Canvas:** 640×480 (§19.6). App background `navy`, so accents and text read well on a TV.
 - **Header:** small mark + "SyncSaveManager" + version on the left. Global cloud status bar (§17.1) on the right.
 - **Focus:** a 3 px `indigo-light` ring on the focused element, required because every action must also work with the D-pad (§19.6).
-- **Buttons:** primary button filled `turquoise` with `navy` text; secondary button with an `indigo-light` outline; destructive actions (overwrite a save) use `coral`. At most three actions per screen.
+- **Buttons:** primary button filled `turquoise` with `navy` text; secondary button with an `indigo-light` outline; destructive actions (overwrite a save) use `coral`. At most three actions per screen. Text on a `coral` or `turquoise` button is `navy`.
+- **Wii pointer:** libgui's own `player1_point.png`…`player4_point.png` (copied into `syncsavemanager-wii/data/`), one per Wii Remote, drawn over every screen, centered on the cursor and turned with the remote, the way libgui's template does it.
 - **Conflict screen:** two cards side by side. The Wii card has a `coral` top edge, the PC/cloud card a `turquoise` top edge. This echoes the two arrows of the mark without giving the colors a fixed meaning elsewhere.
-- **Assets:** every UI image is a PNG in `syncsavemanager-wii/data/`. All of them are original art, none taken from the libgui template (§19.2).
+- **Assets:** every UI image is a PNG in `syncsavemanager-wii/data/`. All of them are original art, none taken from the libgui template (§19.2), except the pointer hands above, which the owner chose to reuse.
 
 ## Desktop UI patterns
 

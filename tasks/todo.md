@@ -73,7 +73,7 @@ Verification for every task:
 
 **Checkpoint C:** the mock `.dol` in Dolphin works with the pointer only and with the D-pad only, and no screen mentions 1, 2, + or −.
 
-- [ ] **T11: Release 1.1.0.**
+- [x] **T11: Release 1.1.0.**
   - Update Cargo.toml/lock, `version.h`, `meta.xml` and the README badge; the spec's `Status: implemented`.
   - Build, then copy the `.dol` and exe to Dolphin and Downloads.
   - *XS*
