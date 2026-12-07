@@ -57,13 +57,14 @@ template <typename F>
 void publish(F edit);
 
 #include "drivers/Mutex.h"
-extern Mutex snapshotMutex;
+// Built on first use, after platform->init(): a global Mutex would be constructed before the platform exists.
+Mutex& snapshotLock();
 extern AppSnapshot snapshotData;
 
 template <typename F>
 void publish(F edit)
 {
-	MutexLock guard(snapshotMutex);
+	MutexLock guard(snapshotLock());
 	edit(snapshotData);
 	snapshotData.version++;
 }

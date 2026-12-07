@@ -5,13 +5,18 @@
 #include "drivers/Mutex.h"
 #include "sync/sha256.h"
 
-static Mutex mutex;
+// Built on first use (after platform->init); see snapshotLock().
+static Mutex& lock()
+{
+	static Mutex m;
+	return m;
+}
 static Sha256 pool;
 static uint64_t counter = 0;
 
 void entropyAdd(const void* data, size_t n)
 {
-	MutexLock guard(mutex);
+	MutexLock guard(lock());
 	pool.update(data, n);
 }
 
@@ -24,7 +29,7 @@ void entropyStir()
 void entropyBytes(uint8_t* out, size_t n)
 {
 	entropyStir();
-	MutexLock guard(mutex);
+	MutexLock guard(lock());
 	while (n > 0)
 	{
 		counter++;

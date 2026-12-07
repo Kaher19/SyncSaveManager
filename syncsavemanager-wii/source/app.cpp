@@ -48,7 +48,12 @@ static std::atomic<u32> manualIp(0);
 static std::atomic<bool> cancelRequested(false);
 static std::atomic<bool> updateRequested(false);
 static std::atomic<bool> nandWriting(false);
-static Mutex resolveMutex;
+// Built on first use (after platform->init); see snapshotLock().
+static Mutex& resolveLock()
+{
+	static Mutex m;
+	return m;
+}
 static std::string resolveId; // conflict choice from the UI, empty when none
 static bool resolveUseWii = false;
 
@@ -571,7 +576,7 @@ static void* run(void*)
 			std::string id;
 			bool useWii;
 			{
-				MutexLock guard(resolveMutex);
+				MutexLock guard(resolveLock());
 				id.swap(resolveId);
 				useWii = resolveUseWii;
 			}
@@ -585,6 +590,10 @@ static void* run(void*)
 
 void appStart()
 {
+	// Create every lock here, on the UI thread, so the worker never races to construct one.
+	snapshotLock();
+	resolveLock();
+	entropyStir();
 	worker.start(run, nullptr, 64 * 1024);
 }
 
@@ -615,7 +624,7 @@ void appRequestCancel()
 
 void appResolve(const std::string& id, bool useWii)
 {
-	MutexLock guard(resolveMutex);
+	MutexLock guard(resolveLock());
 	resolveId = id;
 	resolveUseWii = useWii;
 }
