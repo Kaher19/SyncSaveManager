@@ -5,9 +5,11 @@
 #include "sync/save.h"
 #include "sync/sha256.h"
 
-std::string scanNandSave(const std::string& id, std::vector<LocalFile>& files, std::string& hash)
+std::string scanNandSave(const std::string& id, std::vector<LocalFile>& files, std::string& hash, std::string* title)
 {
 	files.clear();
+	if (title)
+		title->clear();
 	if (!nandInit())
 		return "Could not open the Wii's memory.";
 	const std::string data = "/title/00010000/" + idToHex(id) + "/data";
@@ -33,7 +35,11 @@ std::string scanNandSave(const std::string& id, std::vector<LocalFile>& files, s
 			return "This save is too big to copy.";
 		Sha256 sha;
 		whole.beginFile(p, f.size);
+		bool first = true;
 		if (!readChunks(data + "/" + p, f.size, buf, [&](const u8* d, size_t n) {
+			    if (first && title && p == "banner.bin")
+				    *title = bannerTitle(d, n);
+			    first = false;
 			    sha.update(d, n);
 			    whole.update(d, n);
 			    return true;

@@ -51,8 +51,24 @@ static void publishMock()
 		const char* states[] = {"up_to_date", "pending_upload", "pending_download", "conflict", "unverified", "no_cloud",
 		                        "up_to_date", "no_cloud", "up_to_date", "conflict"};
 		const char* ids[] = {"RSPE", "RMCE", "SB4E", "RSBE", "R8PE", "SOUE", "RZDE", "SMNE", "RHAE", "SX4E"};
+		const char* titles[] = {"Wii Sports", "Mario Kart Wii", "Super Mario Galaxy 2", "Super Smash Bros. Brawl", "Super Paper Mario",
+		                        "The Legend of Zelda: Skyward Sword", "The Legend of Zelda: Twilight Princess",
+		                        "New Super Mario Bros. Wii", "", "Xenoblade Chronicles"};
 		for (int i = 0; i < 10; i++)
-			s.games.push_back({ids[i], states[i], "none", "9db183e2b3f2616170d903a13c2699fc5e73c104717fa073f7838ed96d7a0d95"});
+		{
+			GameRow g;
+			g.id = ids[i];
+			g.state = states[i];
+			g.action = "none";
+			g.hash = "9db183e2b3f2616170d903a13c2699fc5e73c104717fa073f7838ed96d7a0d95";
+			g.title = titles[i];
+			g.region = "NTSC-U";
+			g.publisher = i == 8 ? "" : "Nintendo";
+			g.year = i == 8 ? "" : "2008";
+			g.files = 2 + i;
+			g.bytes = 16384u * (i + 1);
+			s.games.push_back(g);
+		}
 		s.message = "3 up to date \xC2\xB7 1 uploaded \xC2\xB7 2 conflicts";
 	});
 }

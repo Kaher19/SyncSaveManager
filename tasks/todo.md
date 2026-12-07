@@ -33,7 +33,7 @@ Verification for every task:
   - Document it in `docs/protocol.md`.
   - Tests: parse, plus a round trip on the test server.
   - *Files: `src/server/proto.rs`, `src/server/mod.rs`, `docs/protocol.md`. M*
-- [ ] **T6: Wii reads `banner.bin`.**
+- [x] **T6: Wii reads `banner.bin`.**
   - `bannerTitle(bytes) -> std::string` (UTF-16BE → UTF-8, NUL-trimmed), as a host test.
   - The scan reads `data/banner.bin` and fills a new `GameRow.title`.
   - *Files: `source/sync/save.cpp`/`.h` (or a new `banner.cpp`), `source/nand/scan.cpp`, `source/app_state.h`, `tests/test_save.cpp`. M*

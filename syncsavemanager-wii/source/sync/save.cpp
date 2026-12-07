@@ -1,5 +1,7 @@
 #include "sync/save.h"
 
+#include <string.h>
+
 #include <algorithm>
 #include <stdio.h>
 
@@ -105,4 +107,27 @@ std::string contentHash(std::vector<SaveFile>& files)
 		h.update(f.data.data(), f.data.size());
 	}
 	return h.finish();
+}
+
+std::string bannerTitle(const uint8_t* d, size_t n)
+{
+	if (n < 0xA0 || memcmp(d, "WIBN", 4) != 0)
+		return "";
+	std::string out;
+	for (size_t i = 0; i < 32; i++)
+	{
+		uint32_t c = (uint32_t)d[0x20 + 2 * i] << 8 | d[0x21 + 2 * i];
+		if (c == 0)
+			break;
+		if (c >= 0xD800 && c <= 0xDFFF)
+			c = '?'; // shortcut: no surrogate pairs (emoji/rare CJK); the Wii font lacks them anyway
+		if (c < 0x80)
+			out += (char)c;
+		else if (c < 0x800)
+			out += {(char)(0xC0 | c >> 6), (char)(0x80 | (c & 0x3F))};
+		else
+			out += {(char)(0xE0 | c >> 12), (char)(0x80 | ((c >> 6) & 0x3F)), (char)(0x80 | (c & 0x3F))};
+	}
+	size_t a = out.find_first_not_of(' '), b = out.find_last_not_of(' ');
+	return a == std::string::npos ? "" : out.substr(a, b - a + 1);
 }

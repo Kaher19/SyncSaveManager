@@ -14,7 +14,8 @@ struct LocalFile
 
 // Hashes the NAND save `id`: every file's SHA-256 and the canonical content hash, reading in chunks.
 // Returns "" on success, or a user-facing error message.
-std::string scanNandSave(const std::string& id, std::vector<LocalFile>& files, std::string& hash);
+// `title`, if given, gets the title from the save's banner.bin ("" if none).
+std::string scanNandSave(const std::string& id, std::vector<LocalFile>& files, std::string& hash, std::string* title = nullptr);
 
 // Streams a NAND file through `each(chunk, n)` (returns false to stop). False on a read error,
 // a stop, or a size other than `size`.

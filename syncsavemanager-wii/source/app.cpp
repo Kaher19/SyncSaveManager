@@ -245,6 +245,21 @@ static bool listPc(Connection& c, std::map<std::string, ListEntry>& out)
 	return true;
 }
 
+static GameRow gameRow(const std::string& id, const std::string& state, const std::string& action, const std::string& hash,
+                       const std::string& title, const std::vector<LocalFile>& files)
+{
+	GameRow g;
+	g.id = id;
+	g.state = state;
+	g.action = action;
+	g.hash = hash;
+	g.title = title;
+	g.files = (uint32_t)files.size();
+	for (const LocalFile& f : files)
+		g.bytes += f.size;
+	return g;
+}
+
 // One run over every NAND game (spec/SPEC-sync-engine.md, "Wii sync run"). With act=false it only
 // checks (Refresh). Publishes progress and ends in Phase::Ready with every game's row.
 static void syncRun(u32 pc, int port, StateMap& state, bool act)
@@ -287,8 +302,8 @@ static void syncRun(u32 pc, int port, StateMap& state, bool act)
 			s.done = (int)gi;
 		});
 		std::vector<LocalFile> files;
-		std::string hash;
-		std::string e = scanNandSave(id, files, hash);
+		std::string hash, banner;
+		std::string e = scanNandSave(id, files, hash, &banner);
 		CheckReply r;
 		if (e.empty() && !check(c, id, hash, state, r))
 			e = "Could not check this game with the PC.";
@@ -307,13 +322,13 @@ static void syncRun(u32 pc, int port, StateMap& state, bool act)
 		}
 		if (!e.empty())
 		{
-			rows.push_back({id, "unverified", "none", hash});
+			rows.push_back(gameRow(id, "unverified", "none", hash, banner, files));
 			publish([&](AppSnapshot& s) { s.message = id + ": " + Tr(e.c_str()); });
 			sum.errors++;
 			openSession(c, pc, port, state); // the stream may be mid-file after an error
 			continue;
 		}
-		rows.push_back({id, r.state, r.action, hash});
+		rows.push_back(gameRow(id, r.state, r.action, hash, banner, files));
 		switch (step)
 		{
 		case Step::Get: sum.downloaded++; break;

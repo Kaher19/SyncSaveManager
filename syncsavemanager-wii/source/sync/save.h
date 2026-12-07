@@ -19,6 +19,9 @@ std::string idToHex(const std::string& id);
 // "52535045" (any case) -> "RSPE"; empty string unless it decodes to a valid ID.
 std::string hexToId(const std::string& hex);
 
+// The game title in a save's banner.bin (magic "WIBN", UTF-16BE at 0x20, 32 units) as UTF-8; "" if none.
+std::string bannerTitle(const uint8_t* data, size_t n);
+
 // Safe relative path inside data/: '/'-separated, no empty/'.'/'..' components,
 // each 1-12 printable ASCII bytes without '/' or '\', at most 8 components.
 bool isValidRelPath(const std::string& p);

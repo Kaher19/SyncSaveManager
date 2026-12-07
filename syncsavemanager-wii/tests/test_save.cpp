@@ -83,8 +83,24 @@ static void testPaths()
 	CHECK(!isValidRelPath(std::string("a\0b", 3)));
 }
 
+static void testBanner()
+{
+	uint8_t b[0xA0] = {'W', 'I', 'B', 'N'};
+	const char16_t* t = u"Pok\u00e9mon \u30dd";
+	for (int i = 0; t[i]; i++)
+	{
+		b[0x20 + 2 * i] = (uint8_t)(t[i] >> 8);
+		b[0x21 + 2 * i] = (uint8_t)t[i];
+	}
+	CHECK_EQ(bannerTitle(b, sizeof(b)), "Pok\xc3\xa9mon \xe3\x83\x9d");
+	CHECK_EQ(bannerTitle(b, 0x9F), "");
+	b[0] = 'X';
+	CHECK_EQ(bannerTitle(b, sizeof(b)), "");
+}
+
 int main(int argc, char** argv)
 {
+	testBanner();
 	testSha256();
 	testVectors(argc > 1 ? argv[1] : "../testdata/hash-vectors");
 	testIds();

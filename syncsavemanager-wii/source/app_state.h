@@ -24,6 +24,9 @@ enum class Phase
 struct GameRow
 {
 	std::string id, state, action, hash;
+	std::string title, region, publisher, year; // title: PC (GameTDB) > cached > banner.bin > ""
+	uint32_t files = 0;
+	uint64_t bytes = 0;
 };
 
 struct ConflictInfo
