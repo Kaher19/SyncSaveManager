@@ -92,6 +92,7 @@ pub fn start_services(dolphin: PathBuf) -> std::io::Result<std::sync::Arc<server
     if cloud::oauth_client().is_none() {
         println!("Google Drive: not available in this build (no OAuth client ID; see oauth.env.example)");
     }
+    games::start(save::backup::app_data_dir());
     let ctx = std::sync::Arc::new(server::Ctx::new(dolphin, save::backup::app_data_dir(), true));
     let c = ctx.clone();
     std::thread::spawn(move || {

@@ -2,7 +2,7 @@
 
 use std::sync::OnceLock;
 
-fn spanish() -> bool {
+pub fn spanish() -> bool {
     static ES: OnceLock<bool> = OnceLock::new();
     *ES.get_or_init(|| {
         #[cfg(windows)]
