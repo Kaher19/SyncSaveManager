@@ -46,7 +46,13 @@ Facts that cut across both sides:
 
 - Semantic versioning, `MAJOR.MINOR.PATCH`, as annotated git tags `vX.Y.Z` on the commit that completes the release (`git tag -a vX.Y.Z -m vX.Y.Z`). History runs from `v0.0.1-alpha` (initial commit) to `v1.0.0`; pre-releases use `-alpha` / `-beta` / `-rc.N`.
 - **MAJOR:** an incompatible change between the two programs or for stored data: protocol (`v1` in HELLO/HERE), canonical hash encoding, Drive layout, `state.txt` format. **MINOR:** a new feature that works with the current other side. **PATCH:** fixes and adjustments only.
-- One version for the whole product. On release, bump it everywhere: `syncsavemanager-desktop/Cargo.toml`, `syncsavemanager-wii/source/version.h` (`SSM_VERSION`) and `syncsavemanager-wii/meta.xml`. The Wii self-update compares `SSM_VERSION`, so a Wii build that isn't bumped is never offered. (These files still say 0.1.0 / 0.0.1; align them at the next release.)
+- **One version for the whole product, shown the same everywhere.** Every version change updates all of these in the same commit:
+  - `syncsavemanager-desktop/Cargo.toml` (`version`): the desktop window header and About section show it (`CARGO_PKG_VERSION`); `Cargo.lock` follows on the next build.
+  - `syncsavemanager-wii/source/version.h` (`SSM_VERSION`): the Wii header and settings screen, and the `SSM-VERSION:` marker the self-update reads. A Wii build that isn't bumped is never offered as an update.
+  - `syncsavemanager-wii/meta.xml` (`<version>`): what the Homebrew Channel lists.
+  - `README.md`: the version badge.
+  - Check with `grep -rn '<old version>' --exclude-dir=target --exclude-dir=third_party .` that nothing still shows the old number.
+- Bug fixes after a tag bump PATCH before the build is handed out for testing, so the number on screen always identifies the build.
 - The release commit is `release: <version> <summary>` and carries the tag. Don't tag or push unless asked.
 
 ## Commit messages
