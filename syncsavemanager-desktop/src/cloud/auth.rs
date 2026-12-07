@@ -67,6 +67,44 @@ fn open_browser(url: &str) {
 }
 
 /// Waits for the browser's redirect and returns the `code`. Ignores stray requests (favicon).
+/// The page the browser shows after Google redirects back: logo, brand colors, the user's language.
+fn signin_page(ok: bool) -> String {
+    use crate::ui::{i18n::tr, theme};
+    let hex = |c: eframe::egui::Color32| format!("#{:02X}{:02X}{:02X}", c.r(), c.g(), c.b());
+    let (badge, title, line1, line2, accent) = if ok {
+        (
+            "🎉 🎮 ☁️",
+            tr("You're all set!"),
+            tr("SyncSaveManager is now connected to your Google Drive."),
+            tr("Your Wii saves will travel safely between your console, Dolphin and the cloud. Happy gaming! ✨"),
+            theme::TURQUOISE,
+        )
+    } else {
+        (
+            "😕 ⚠️",
+            tr("Something went wrong"),
+            tr("SyncSaveManager could not connect to Google Drive."),
+            tr("Go back to the app and try again. Your saves were not touched. 💾"),
+            theme::CORAL,
+        )
+    };
+    let svg = include_str!("../../../assets/brand/mark.svg");
+    let logo = &svg[svg.find("<svg").unwrap_or(0)..];
+    include_str!("signin.html")
+        .replace("{lang}", if tr("Open") == "Open" { "en" } else { "es" })
+        .replace("{navy}", &hex(theme::NAVY))
+        .replace("{surface}", &hex(theme::SURFACE))
+        .replace("{indigo_light}", &hex(theme::INDIGO_LIGHT))
+        .replace("{indigo}", &hex(theme::INDIGO))
+        .replace("{accent}", &hex(accent))
+        .replace("{logo}", logo)
+        .replace("{badge}", badge)
+        .replace("{title}", title)
+        .replace("{line1}", line1)
+        .replace("{line2}", line2)
+        .replace("{hint}", tr("You can close this tab and go back to SyncSaveManager."))
+}
+
 fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, CloudError> {
     let deadline = Instant::now() + Duration::from_secs(300);
     listener.set_nonblocking(true).map_err(|e| CloudError::Other(e.to_string()))?;
@@ -87,12 +125,8 @@ fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, CloudErr
             continue;
         }
         let ok = code.is_some() && q("state").as_deref() == Some(state);
-        let body = if ok {
-            "SyncSaveManager is connected to Google Drive. You can close this tab."
-        } else {
-            "SyncSaveManager could not connect to Google Drive. Go back to the app and try again."
-        };
-        let _ = write!(&stream, "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+        let body = signin_page(ok);
+        let _ = write!(&stream, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
         return match (ok, code) {
             (true, Some(c)) => Ok(c),
             _ => Err(CloudError::Other(format!("Google sign-in failed: {}", error.unwrap_or_else(|| "state mismatch".into())))),
@@ -218,6 +252,15 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn signin_page_fills_every_placeholder() {
+        for ok in [true, false] {
+            let page = super::signin_page(ok);
+            assert!(page.contains("<svg") && page.contains("SyncSaveManager"));
+            assert!(!page.contains("{title}") && !page.contains("{navy}") && !page.contains("{logo}"), "unfilled placeholder");
+        }
+    }
 
     #[test]
     fn pkce_and_url() {
