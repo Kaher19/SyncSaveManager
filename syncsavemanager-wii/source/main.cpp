@@ -4,9 +4,11 @@
 #include "drivers/ogc/wii/WiiPlatform.h"
 #include "drivers/InputController.h"
 #include "drivers/Thread.h"
+#include "drivers/Logger.h"
 #include "libgui/GuiTextRenderer.h"
 #include "font_ttf.h"
 #include "app.h"
+#include "version.h"
 #include "app_state.h"
 #include "net/entropy.h"
 #include "ui/conflict_screen.h"
@@ -62,14 +64,18 @@ int main(int, char**)
 	config.canvasWidth = 640;
 	config.canvasHeight = 480;
 	platform->init(config);
+	LOG("boot: platform up, version %s", SSM_VERSION);
 	platform->getVideo()->clearScreen(px(kNavy));
 	fontSystem = new GuiTextRenderer(font_ttf, font_ttf_size, platform->getVideo()->getGlyphRenderer(),
 	                                 platform->getVideo()->getUIScale());
+	LOG("boot: font loaded");
 	uiInit();
+	LOG("boot: ui assets loaded");
 #ifdef SSM_MOCK_UI
 	publishMock();
 #else
 	appStart();
+	LOG("boot: worker started");
 #endif
 
 	MainScreen mainScreen;
@@ -127,7 +133,11 @@ int main(int, char**)
 		shown->tick(snap);
 		shown->window.draw();
 		platform->getVideo()->render();
+		static unsigned frames = 0;
+		if (++frames == 1 || frames == 300)
+			LOG("ui: frame %u rendered", frames);
 	}
+	LOG("exit: leaving the main loop");
 
 	for (int ch = 0; ch < 4; ch++)
 		platform->getInput()->setRumble(ch, false);

@@ -1,3 +1,4 @@
+#include "drivers/Logger.h"
 #include "app.h"
 
 #include <atomic>
@@ -471,8 +472,10 @@ static u32 findPc(StateMap& state, int& port, std::string& host)
 static void* run(void*)
 {
 	say(Phase::Starting, "");
+	LOG("worker: bringing the network up");
 	if (!WiiNetwork::ensureUp(stopping))
 	{
+		LOG("worker: no network");
 		say(Phase::NoNetwork, Tr("Check the Wii's connection settings, then restart the app."));
 		return nullptr;
 	}
@@ -480,6 +483,7 @@ static void* run(void*)
 	struct in_addr self = {net_gethostip()};
 	inet_ntoa_r(self, ipStr, sizeof(ipStr));
 	publish([&](AppSnapshot& s) { s.wiiIp = ipStr; });
+	LOG("worker: network up, ip %s", ipStr);
 
 	while (platform->getFileSystem()->mountStorageDevice(DEVICE_SD) != MountResult::Success)
 	{
@@ -489,7 +493,9 @@ static void* run(void*)
 		if (stopping())
 			return nullptr;
 	}
+	LOG("worker: sd mounted");
 	StateMap state = loadState();
+	LOG("worker: state loaded");
 	if (state["console_id"].empty())
 	{
 		u8 mac[6] = {0};
@@ -502,7 +508,9 @@ static void* run(void*)
 
 	int port = 0;
 	std::string host;
+	LOG("worker: looking for the pc");
 	u32 pc = findPc(state, port, host);
+	LOG("worker: pc %s", pc ? "found" : "not found");
 	if (!pc)
 		return nullptr;
 	struct in_addr pcAddr = {pc};

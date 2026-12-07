@@ -19,6 +19,11 @@ export	FREETYPE_LIBS	:=	`$(DEVKITPRO)/portlibs/ppc/bin/powerpc-eabi-pkg-config -
 #---------------------------------------------------------------------------------
 TARGET		:=	syncsavemanager-wii
 BUILD		:=	build_wii
+# make LOG=1: startup trace and logs to sd:/debug.log (and UDP), in its own build dir and .dol
+ifeq ($(LOG),1)
+TARGET		:=	syncsavemanager-wii-log
+BUILD		:=	build_wii_log
+endif
 SOURCES		:=	source source/net source/nand source/sync source/ui third_party/monocypher third_party/libgui/source/drivers third_party/libgui/source/drivers/ogc third_party/libgui/source/drivers/ogc/wii third_party/libgui/source/libgui
 INCLUDES	:=	source third_party/libgui/source third_party/monocypher
 DATA		:=	data
@@ -32,6 +37,9 @@ CXXFLAGS	=	$(CFLAGS) -std=c++11
 # make MOCK=1: UI with mock data and no network, for checking screens in Dolphin
 ifeq ($(MOCK),1)
 CFLAGS	+=	-DSSM_MOCK_UI
+endif
+ifeq ($(LOG),1)
+CFLAGS	+=	-DLOGGING_ENABLED=1
 endif
 LDFLAGS		=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map
 
