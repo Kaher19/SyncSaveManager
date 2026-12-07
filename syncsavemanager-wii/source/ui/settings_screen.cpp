@@ -23,18 +23,18 @@ void SettingsScreen::build(const AppSnapshot& s)
 		y += 40;
 	}
 	addText("The sync mode is changed on the PC.", 16, kMuted, 48, y + 10);
-	addText("1: NAND write test (writes isfs-spike.txt on the SD)", 14, kMuted, 48, 400);
 	if (!s.message.empty())
-		addText(s.message, 14, kTurquoise, 48, 380);
-	addText("B: back", 16, kTurquoise, 48, 430);
+		addText(s.message, 14, kTurquoise, 48, 370);
+	nandTest = addButton("NAND write test", "Developer check: writes and deletes a test file in the Wii's memory; report in isfs-spike.txt on the SD.", 24, kButtonsY, 240);
+	back = addButton("Back", "Return to the list of games.", 412, kButtonsY, 180);
+	back->setState(STATE::SELECTED);
 }
 
 void SettingsScreen::tick(const AppSnapshot&)
 {
-	uint32_t b = pressedButtons();
-	if (b & INPUT_BTN_B)
+	if (clicked(back) || (pressedButtons() & INPUT_BTN_B))
 		uiBack();
-	if (b & INPUT_BTN_1) // T2 spike, kept as a developer check until the hardware report is in
+	if (clicked(nandTest)) // T2 spike, kept as a developer check
 	{
 		bool sd = platform->getFileSystem()->mountStorageDevice(DEVICE_SD) == MountResult::Success;
 		bool ok = sd && runIsfsSpike();

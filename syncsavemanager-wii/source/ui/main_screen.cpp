@@ -107,15 +107,6 @@ void MainScreen::popover(const GameRow& g, int rowY)
 	addText("SHA-256  " + g.hash.substr(0, 16), 14, kMuted, x + 16, y + 126);
 }
 
-// True once per click (and re-arms the button).
-static bool clicked(GuiButton* b)
-{
-	if (!b || b->getState() != STATE::CLICKED)
-		return false;
-	b->resetState();
-	return true;
-}
-
 void MainScreen::tick(const AppSnapshot& s)
 {
 	int over = -1;

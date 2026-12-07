@@ -3,7 +3,7 @@
 #include "ui/ip_pick.h"
 #include "ui/screen.h"
 
-// Last-resort PC address entry with the D-pad only (§16.4). No keyboard.
+// Last-resort PC address entry (§16.4): ↑/↓ buttons per number, no keyboard. Pointer or D-pad focus + A.
 class IpPickerScreen : public Screen
 {
 public:
@@ -15,5 +15,11 @@ protected:
 
 private:
 	IpPick pick;
-	int held = 0; // frames ▲/▼ has been held, for auto-repeat
+	int held = 0; // frames A has been held on an arrow, for auto-repeat
+	GuiButton* up[4] = {};
+	GuiButton* down[4] = {};
+	GuiText* num[4] = {};
+	GuiButton* connect = nullptr;
+	GuiButton* back = nullptr;
+	void step(int field, int delta);
 };

@@ -36,7 +36,7 @@ See `tasks/todo.md` for acceptance criteria per task.
 ### Phase 3: pointer-first Wii UI
 - [x] T8: Button helper without key glyphs, plus the hint bar; main screen buttons and titles
 - [x] T9: Row popover on the main screen
-- [ ] T10: Conflict, status, IP picker, settings and summary screens as buttons only; es.lang
+- [x] T10: Conflict, status, IP picker, settings and summary screens as buttons only; es.lang
 
 ### Checkpoint C: mock `.dol` in Dolphin, everything works with the pointer only and with the D-pad only
 

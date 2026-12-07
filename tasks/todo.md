@@ -63,7 +63,7 @@ Verification for every task:
   - When it is over or selected, a card shows: title, ID4 + region, publisher + year, a one-sentence state explanation, files + size, and hash[0:16].
   - The card sits over the list, never over the hint bar or the buttons.
   - *Files: `source/ui/main_screen.cpp`/`.h`, `source/ui/state_style.cpp` (state sentence), `tests/test_ui.cpp`. M*
-- [ ] **T10: The other screens as buttons only.**
+- [x] **T10: The other screens as buttons only.**
   - Conflict: title instead of ID; "Keep this Wii's" / "Keep the PC's" / "Decide later" buttons.
   - Status: an "Enter the PC's IP" button.
   - IP picker: ▲/▼ per octet, Connect and Back.

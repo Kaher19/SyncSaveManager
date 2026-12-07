@@ -64,6 +64,15 @@ private:
 	const char* hintShown = nullptr;
 };
 
+// True once per click (and re-arms the button).
+inline bool clicked(GuiButton* b)
+{
+	if (!b || b->getState() != STATE::CLICKED)
+		return false;
+	b->resetState();
+	return true;
+}
+
 // Buttons pressed this frame on any controller.
 uint32_t pressedButtons();
 
