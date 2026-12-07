@@ -3861,7 +3861,7 @@ dependencies = [
 
 [[package]]
 name = "syncsavemanager-desktop"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "eframe",
  "getrandom 0.4.3",
