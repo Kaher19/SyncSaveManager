@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <app version="1">
 	<name>SyncSaveManager</name>
-	<version>1.0.2</version>
+	<version>1.0.3</version>
 	<short_description>Sincroniza tus partidas entre tu consola, Dolphin y la nube</short_description>
 	<long_description>Proyecto no oficial, no afiliado a Nintendo ni al equipo de Dolphin.</long_description>
 	<ahb_access/>
