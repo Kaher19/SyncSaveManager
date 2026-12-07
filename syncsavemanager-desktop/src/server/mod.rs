@@ -165,6 +165,13 @@ fn run(cmd: Command, ctx: &Ctx, sess: &mut Session, r: &mut impl BufRead, w: &mu
                 write!(w, "{l}\n").map_err(io_err)?;
             }
         }
+        Command::Titles(ids) => {
+            let titles = dolphin::titles_dir(&ctx.dolphin);
+            write!(w, "OK {}\n", ids.len()).map_err(io_err)?;
+            for id in ids {
+                write!(w, "{}\n", title_line(&id, &crate::games::info(&id, &titles))).map_err(io_err)?;
+            }
+        }
         Command::Manifest(id) => {
             let mut files = read(ctx, &id)?;
             files.sort_by(|a, b| a.path.as_bytes().cmp(b.path.as_bytes()));
@@ -257,6 +264,21 @@ fn run(cmd: Command, ctx: &Ctx, sess: &mut Session, r: &mut impl BufRead, w: &mu
 fn read(ctx: &Ctx, id: &str) -> Result<Vec<hash::SaveFile>, ProtoError> {
     let save = dolphin::find(&ctx.dolphin, id).ok_or_else(|| err(404, format!("no save for {id}")))?;
     hash::read_save(&save.data_dir).map_err(|e| err(500, format!("cannot read save: {e}")))
+}
+
+/// One TITLES reply line: `<ID4>\t<title>\t<region>\t<publisher>\t<year>`, "-" for unknown values.
+fn title_line(id: &str, g: &crate::games::GameInfo) -> String {
+    let clean = |v: &str| {
+        let v: String = v.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+        if v.trim().is_empty() { "-".to_string() } else { v.trim().to_string() }
+    };
+    format!("{id}\t{}\t{}\t{}\t{}", clean(&g.title), clean(&g.region), clean(&g.publisher), clean(&g.year))
+}
+
+#[test]
+fn title_lines_have_no_tabs_inside_values() {
+    let g = crate::games::GameInfo { title: "A\tB\nC".into(), year: "2006".into(), ..Default::default() };
+    assert_eq!(title_line("RSPE", &g), "RSPE\tA B C\t-\t-\t2006");
 }
 
 #[cfg(test)]
@@ -367,6 +389,10 @@ pub mod tests {
         assert_eq!(line(&mut r), "OK no_cloud none -");
         w.write_all(b"STATUS\n").unwrap();
         assert_eq!(line(&mut r), "OK automatic disabled -");
+        w.write_all(b"TITLES RZZE RZZP\n").unwrap();
+        assert_eq!(line(&mut r), "OK 2");
+        assert_eq!(line(&mut r), "RZZE\tRZZE\t-\t-\t-");
+        assert_eq!(line(&mut r), "RZZP\tRZZP\t-\t-\t-");
 
         w.write_all(b"APPINFO\n").unwrap();
         assert_eq!(line(&mut r), "OK none");

@@ -36,6 +36,7 @@ The Wii takes the PC's IP from the reply's source address. Anything else is igno
 | `APPINFO` | `OK <version> <sha256> <size>` for the Wii app bundled with the PC app, or `OK none` (spec/SPEC-wii-self-update.md) |
 | `GETAPP` | `OK <size> <sha256>\n` then exactly `<size>` raw bytes of `boot.dol`; `ERR 404` when none is bundled |
 | `CHECK <ID4> <hash_wii\|-> <base_wii\|->` | `OK <state> <action> <new_base_wii\|->` (spec/SPEC-sync-engine.md). state `up_to_date\|no_cloud\|unverified\|pending_upload\|pending_download\|conflict`; action `none\|get\|put\|ask\|wait`. The Wii stores `new_base_wii` when it isn't `-` |
+| `TITLES <ID4> [<ID4> ...]` (1–40 IDs, since 1.1.0) | `OK <n>` then n lines `<ID4>\t<title>\t<region>\t<publisher>\t<year>`, in request order; UTF-8, `-` when unknown. Titles come from GameTDB, else the save's `banner.bin`, else the ID. A pre-1.1.0 PC answers `ERR 400` |
 | `AUTH <console_id> <nonce_wii>` | `OK <nonce_pc> <proof_pc>`; `ERR 401` for an unknown (unpaired or revoked) console |
 | `AUTHOK <proof_wii>` | `OK`, after which every command is allowed; `ERR 401` and close on a wrong proof |
 | `PAIR1 <console_id> <commit>` | `OK <pk_pc>` while the PC's pairing window is open, else `ERR 403` (spec/SPEC-pairing.md) |

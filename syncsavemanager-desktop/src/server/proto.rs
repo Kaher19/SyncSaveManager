@@ -32,7 +32,11 @@ pub enum Command {
     PairWait,
     Auth { console_id: String, nonce_wii: [u8; 16] },
     AuthOk { proof: [u8; 32] },
+    Titles(Vec<String>),
 }
+
+/// Most IDs one TITLES line may carry (5 bytes each, within MAX_LINE).
+pub const MAX_TITLES: usize = 40;
 
 impl Command {
     /// Commands allowed before AUTHOK.
@@ -103,6 +107,9 @@ pub fn parse_command(line: &str) -> Result<Command, ProtoError> {
             }
             Ok(Command::Put { id, files, bytes, hash: hash.to_string() })
         }
+        ["TITLES", ids @ ..] if (1..=MAX_TITLES).contains(&ids.len()) => {
+            Ok(Command::Titles(ids.iter().map(|i| id_arg(i)).collect::<Result<_, _>>()?))
+        }
         _ => Err(err(400, "unknown or malformed command")),
     }
 }
@@ -172,6 +179,10 @@ mod tests {
         assert_eq!(parse_command("CHECK RSPE xyz -").unwrap_err().code, 400);
         assert_eq!(parse_command("GET ../x").unwrap_err().code, 422);
         assert_eq!(parse_command("get RSPE").unwrap_err().code, 400);
+        assert_eq!(parse_command("TITLES RSPE RMCE"), Ok(Command::Titles(vec!["RSPE".into(), "RMCE".into()])));
+        assert_eq!(parse_command("TITLES").unwrap_err().code, 400);
+        assert_eq!(parse_command("TITLES ../x").unwrap_err().code, 422);
+        assert_eq!(parse_command(&vec!["RSPE"; 41].join(" ").replacen("RSPE", "TITLES RSPE", 1)).unwrap_err().code, 400);
         assert_eq!(parse_command(&format!("PUT RSPE 999 10 {h}")).unwrap_err().code, 413);
         assert_eq!(parse_command("PUT RSPE 1 10 nothex").unwrap_err().code, 400);
     }

@@ -27,7 +27,7 @@ Verification for every task:
 
 ## Phase 2: titles on the Wii
 
-- [ ] **T5: `TITLES` on the server.**
+- [x] **T5: `TITLES` on the server.**
   - Parse `TITLES <ID4>...` (1–40 valid IDs, else 400). It requires auth.
   - Reply `OK n` plus tab lines; values are stripped of `\t` and `\n`, `-` when unknown.
   - Document it in `docs/protocol.md`.
