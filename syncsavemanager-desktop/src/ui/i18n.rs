@@ -83,6 +83,8 @@ pub fn tr(en: &'static str) -> &'static str {
         "About" => "Acerca de",
         "Not affiliated with Nintendo or the Dolphin project." => "No afiliado a Nintendo ni al proyecto Dolphin.",
         "Font: Space Grotesk (SIL Open Font License)." => "Tipografía: Space Grotesk (SIL Open Font License).",
+        "Uploading %s to Google Drive..." => "Subiendo %s a Google Drive...",
+        "Downloading %s from Google Drive..." => "Bajando %s de Google Drive...",
         "Open" => "Abrir",
         "Quit" => "Salir",
         _ => en,

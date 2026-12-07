@@ -183,9 +183,13 @@ impl Gui {
                 if global == Global::Disabled || global == Global::NoSession {
                     if ui.add_enabled(!busy, egui::Button::new(tr("Connect Google Drive"))).clicked() {
                         self.set_notice(tr("Finish signing in in your browser..."));
-                        let c = ctx.clone();
+                        let (c, window) = (ctx.clone(), ui.ctx().clone());
                         self.spawn(ui.ctx(), move || {
                             let r = crate::cloud::auth::connect(&c.app_data, c.use_keyring).and_then(|s| crate::cloud::drive::Drive::new(s).root());
+                            if r.is_ok() {
+                                c.cloud().global = Global::Active; // the worker fills in the rest on its next pass
+                            }
+                            show(&window); // the browser is usually in front by now
                             c.cloud_kick.store(true, std::sync::atomic::Ordering::SeqCst);
                             match r {
                                 Ok(_) => tr("Connected to Google Drive.").to_string(),
@@ -327,9 +331,9 @@ impl eframe::App for Gui {
                 ui.label(RichText::new(env!("CARGO_PKG_VERSION")).color(muted));
             });
             if let Screen::Running { ctx, .. } = &self.screen {
-                let (global, last, account) = {
+                let (global, last, account, activity, error) = {
                     let c = ctx.cloud();
-                    (c.global, c.last_sync.clone(), c.account.clone())
+                    (c.global, c.last_sync.clone(), c.account.clone(), c.activity.clone(), c.last_error.clone())
                 };
                 let last = last.and_then(|t| i18n::parse_timestamp(&t)).map_or(tr("never").to_string(), |t| i18n::ago(now(), t));
                 let m = mode(&ctx.app_data).unwrap_or(Mode::Automatic);
@@ -346,6 +350,14 @@ impl eframe::App for Gui {
                     line += &format!("  ·  {a}");
                 }
                 ui.label(RichText::new(line).color(muted));
+                if let Some((msg, id)) = activity {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(trf(msg, id));
+                    });
+                } else if let (Global::Error, Some(e)) = (global, error) {
+                    ui.label(RichText::new(format!("Google Drive: {e}")).color(theme::CORAL));
+                }
                 ui.add_space(4.0);
                 self.actions(ui, ctx);
             }

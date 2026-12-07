@@ -44,6 +44,10 @@ pub struct CloudStatus {
     pub last_sync: Option<String>,
     /// The Google account, for the PC window only (never sent to the Wii).
     pub account: Option<String>,
+    /// What the worker is doing right now: (msgid with one %s, game ID), for the window.
+    pub activity: Option<(&'static str, String)>,
+    /// Why the last pass failed, shown in the window when the state is `error`.
+    pub last_error: Option<String>,
 }
 
 impl CloudStatus {
@@ -114,6 +118,13 @@ fn pass(ctx: &Ctx, drive: &mut Drive) -> Result<(), CloudError> {
         ctx.cloud().account = email;
     }
     let saves = drive.saves()?;
+    {
+        // Drive answered: show the session as active now, not only after every transfer is done.
+        let mut status = ctx.cloud();
+        status.global = Global::Active;
+        status.saves = saves.clone();
+        status.last_error = None;
+    }
     let mut ids: BTreeSet<String> = saves.keys().cloned().collect();
     ids.extend(dolphin::saves(&ctx.dolphin).map_err(other)?.into_iter().map(|s| s.id));
     let mode = mode(&ctx.app_data).map_err(other)?;
@@ -132,7 +143,13 @@ fn pass(ctx: &Ctx, drive: &mut Drive) -> Result<(), CloudError> {
             base_cloud: base.as_deref(),
             ..Default::default()
         };
-        match plan(&decide(&input), mode, running) {
+        let action = plan(&decide(&input), mode, running);
+        ctx.cloud().activity = match action {
+            Action::Upload => Some(("Uploading %s to Google Drive...", id.clone())),
+            Action::Download => Some(("Downloading %s from Google Drive...", id.clone())),
+            _ => None,
+        };
+        match action {
             Action::Upload => {
                 let s = dolphin::find(&ctx.dolphin, id).ok_or_else(|| other("save vanished"))?;
                 let mut files = hash::read_save(&s.data_dir).map_err(other)?;
@@ -149,6 +166,7 @@ fn pass(ctx: &Ctx, drive: &mut Drive) -> Result<(), CloudError> {
         }
     }
     // Bases move only on equality observed in a fresh listing (a remote change mid-upload shows up here).
+    ctx.cloud().activity = None;
     let saves = drive.saves()?;
     let _guard = ctx.put_lock.lock().unwrap_or_else(|e| e.into_inner());
     let mut st = store::load(&state_path).map_err(other)?;
@@ -240,7 +258,9 @@ pub fn run(ctx: &Ctx) {
             due = Instant::now() + BASE;
             continue;
         };
-        match pass(ctx, d) {
+        let result = pass(ctx, d);
+        ctx.cloud().activity = None;
+        match result {
             Ok(()) => {
                 set_global(ctx, Global::Active);
                 interval = BASE;
@@ -253,6 +273,7 @@ pub fn run(ctx: &Ctx) {
                 };
                 if g == Global::Error {
                     eprintln!("Google Drive: {e}");
+                    ctx.cloud().last_error = Some(e.to_string());
                 }
                 set_global(ctx, g);
                 if g == Global::NoSession {
