@@ -6,7 +6,7 @@
 
 **Keep your Wii game saves in sync between a Homebrew Channel Wii, Dolphin on your PC, and Google Drive.**
 
-![Version](https://img.shields.io/badge/version-1.0.0-2DD4BF?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.0.1-2DD4BF?style=flat-square)
 ![Wii](https://img.shields.io/badge/Wii-Homebrew%20Channel-5560C9?style=flat-square)
 ![Windows](https://img.shields.io/badge/Windows-supported-5560C9?style=flat-square&logo=windows&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-supported-5560C9?style=flat-square&logo=linux&logoColor=white)
