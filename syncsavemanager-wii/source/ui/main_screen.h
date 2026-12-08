@@ -24,5 +24,10 @@ private:
 	unsigned builtFor = 0;
 	std::vector<GuiButton*> rows; // invisible, one per visible row: pointer/focus on it opens the popover
 	int hovered = -1;             // visible row index with the popover open
+	GuiButton* changeIp = nullptr;
+	GuiText* statusText = nullptr; // the PC status line; its countdown changes every second
+	bool notFoundShown = false;
+	std::string statusShown;
+	std::string statusLine(const AppSnapshot& s) const;
 	void popover(const GameRow& g, int rowY);
 };

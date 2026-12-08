@@ -54,7 +54,7 @@ Verification for every task (in `syncsavemanager-wii/`):
   - Unpaired / BadPc / Pairing still take over the full screen.
   - Mock: a variant that starts offline and connects after about 15 s, so the countdown and the retry can be seen.
   - *Files: `source/app.cpp`, `source/app_state.h`, mock data in `source/app.cpp` or `main.cpp`. M*
-- [ ] **T6: Main screen status line.**
+- [x] **T6: Main screen status line.**
   - Under the header, one line with icon + color + text:
     - "Connecting to PC at IP: x · N s"
     - "· retry n · N s"

@@ -12,7 +12,7 @@ static const char* cloudLabel(const std::string& c)
 	return c == "active" ? "Active" : c == "no_session" ? "Signed out" : c == "offline" ? "Offline" : c == "error" ? "Error" : "Off";
 }
 
-void buildHeader(GuiWindow& window, Owned& owned, const AppSnapshot& s)
+void buildHeader(GuiWindow& window, Owned& owned, const AppSnapshot& s, bool showPc)
 {
 	GuiImage* m = owned.make<GuiImage>(markImage());
 	m->setAlignment(ALIGN_H::LEFT, ALIGN_V::TOP);
@@ -26,7 +26,7 @@ void buildHeader(GuiWindow& window, Owned& owned, const AppSnapshot& s)
 	status->setAlignment(ALIGN_H::RIGHT, ALIGN_V::TOP);
 	status->setPosition(-24, 20);
 	window.append(status);
-	if (!s.pcName.empty())
+	if (showPc && !s.pcName.empty())
 	{
 		GuiText* pc = owned.make<GuiText>(TrFormat("PC: %s", s.pcName.c_str()).c_str(), 14, px(kMuted));
 		pc->setAlignment(ALIGN_H::RIGHT, ALIGN_V::TOP);
