@@ -1,4 +1,4 @@
-# Spec: wii-ui — V1
+# Spec: wii-ui — V1.2.0
 
 Status: approved (autonomous run, review at end)
 Depends on: wii-client, sync-engine, pairing. Source: ecosystem doc §16.4–16.7, §17, §19. Visual contract: `spec/design-system.md`.
@@ -9,7 +9,7 @@ Replace the debug text log with libgui screens that run the daily flow (§16.5) 
 ## Architecture
 - **One worker, one snapshot.** The existing worker thread (`source/app.cpp`) does discovery, auth, hashing, CHECK and transfers. It publishes an `AppSnapshot` (phase, PC name, mode, cloud state, games with state and action, progress, summary, pairing code, last error) behind a `Mutex`. Each frame the UI copies the snapshot and draws it. The UI talks back only through request flags (sync, pair, conflict choice, cancel, IP).
 - **Screens** (`source/ui/`), one `GuiWindow` each, switched by the snapshot's phase:
-  - `connect`: discovery progress, "open SyncSaveManager on your PC", auto-retry; after 3 failed rounds, offers the IP picker.
+  - `connect`: discovery progress, "open SyncSaveManager on your PC", auto-retry, and a "Change PC IP" button (never offered automatically since 1.2.0). Only for a Wii that has never synced; otherwise see "Since 1.2.0".
   - `ip_picker`: four octets with the D-pad (◀▶ field, ▲▼ value), A to try, B to go back. Last resort only (§16.4).
   - `pair`: the 6-digit code, large, plus "approve it on the PC". A starts pairing, B cancels.
   - `main`: header (mark, name, version, cloud bar §17.1) and a game list (`GuiOptionBrowser`): state icon + color + label, ID4, the first 8 hex digits of the hash. Buttons: Sync all (A), Refresh (+), Settings (−).
@@ -32,7 +32,7 @@ A = confirm/primary · B = back/cancel · 1 = "decide later" (conflict) · + = r
 Pure logic only: snapshot-to-row formatting (state → icon/token/label) and the IP picker's octet stepping, in WT. Screens are checked in Dolphin, and on hardware at Checkpoint 4.
 
 ## Boundaries
-- Always: icon + color + text for every state; strings through the table; D-pad reachable.
+- Always: icon + color for every state, plus text unless the icon defines itself (design-system, "Per-game state styling"); strings through the table; D-pad reachable.
 - Never: GuiKeyboard or any text entry; libgui template art or music; Nintendo assets; more than 3 primary actions per screen.
 
 ## Success criteria
@@ -41,7 +41,14 @@ Pure logic only: snapshot-to-row formatting (state → icon/token/label) and the
 - The UI never freezes during network, hashing or NAND work.
 
 ## Open Questions
-- (§19.8) Sounds: none in V1 unless we get our own.
+- (§19.8) Sounds: settled in 1.2.0, our own synthesized click (`scripts/gen-click.py`).
 - Cover art (GameTDB via the PC, §16.8) is deferred; rows show the ID4 and, later, names from the PC.
 - (§19.8) Wii U GamePad support via libwiidrc: not planned.
 - HBC lockup: `assets/brand/homebrew-icon.svg` is a candidate vector rebuilt from the 4× PNG and needs designer review (design-system open question 1).
+
+## Since 1.2.0 (from `SPEC-offline-home-sounds-ip-memory.md`)
+- **Home first:** a Wii with any `base.*` in `state.txt` opens on the game list (all rows Unchecked) before the network is up. A status line in the header's PC slot shows "Connecting to PC at IP: x · retry n · N s" (12 s per try), "PC not found" with Change PC IP after the first try, and "PC: name (ip)" once AUTH passes. Sync all / Refresh / Resolve are dimmed until then. The first check after connecting updates the rows in place.
+- **Remembered IPs:** `main_ip` and `recent_ips` (≤3) in `state.txt`, written only after AUTH OK (`source/net/ip_memory.cpp`, host-tested). The main IP gets a HELLO every second and a TCP probe once per try.
+- **IP picker:** opened only from "Change PC IP" (search screen, home status line, settings). Under the selector, up to 2 recent IPs other than the selected one; one click connects.
+- **Sound:** every button press plays the approved keyboard click; held ▲/▼ (picker and list scroll) repeat with a varied click.
+- **State labels:** short names; up to date / upload / download are icon-only in the list.

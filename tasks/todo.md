@@ -90,7 +90,7 @@ Verification for every task (in `syncsavemanager-wii/`):
 
 **Checkpoint C:** real and mock `.dol` in Dolphin; the user tests on hardware.
 
-- [ ] **T10: Release 1.2.0.**
+- [x] **T10: Release 1.2.0.**
   - Update Cargo.toml/lock, `version.h`, `meta.xml` and the README badge, and set the spec to `Status: implemented`.
   - Fold the outcome into `SPEC-wii-ui.md`.
   - Build, then copy the normal, log and mock builds to Dolphin and Downloads.

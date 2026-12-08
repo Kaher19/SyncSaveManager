@@ -1,6 +1,6 @@
 # Delta spec: offline home screen, click sounds, remembered PC IP — V1.2.0
 
-Status: proposed
+Status: implemented (pending user test on Dolphin and hardware)
 
 Changes `SPEC-wii-ui.md`, `SPEC-connection-hints-and-close-prompt.md` (Wii part) and `SPEC-game-titles-and-pointer-ui.md` (state labels), plus `spec/design-system.md` (state labels, sound). Wii only; the desktop and the protocol do not change. MINOR bump to 1.2.0: new features, compatible with a 1.1.0 PC.
 

@@ -57,7 +57,7 @@ See `tasks/todo.md` for acceptance criteria per task.
 
 ### Checkpoint C: everything in Dolphin (real + mock); user test on hardware
 
-- [ ] T10: Release 1.2.0
+- [x] T10: Release 1.2.0
 
 ## Risks and Mitigations
 
