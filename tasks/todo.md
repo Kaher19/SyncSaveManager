@@ -28,7 +28,7 @@ Verification for every task (in `syncsavemanager-wii/`):
   - IP picker ▲/▼: each hold-repeat step clicks, with variation; it stops on release.
   - Acceptance: in Dolphin, every button clicks once; holding ▲ clicks continuously, with no glitch.
   - *Files: `scripts/gen-click.py`, `data/click.pcm`, `source/ui/ui.cpp`/`.h`, `source/ui/screen.h`, `source/ui/ip_picker_screen.cpp`. M*
-- [ ] **T3: `ip_memory` module.**
+- [x] **T3: `ip_memory` module.**
   - `migrate(StateMap&)`: `last_ip` → `main_ip`.
   - `remember(StateMap&, ip)`: sets `main_ip` and pushes to the front of `recent_ips`, deduped, at most 3.
   - `recentFor(StateMap&, selected)`: at most 2, never `selected`.

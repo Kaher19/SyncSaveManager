@@ -8,12 +8,13 @@ SYNC_SRC := source/sync/sha256.cpp source/sync/save.cpp
 PROTO_SRC := source/net/proto.cpp source/sync/state_file.cpp
 
 .PHONY: test clean
-test: $(BUILD)/test_save $(BUILD)/test_proto $(BUILD)/test_runner $(BUILD)/test_auth $(BUILD)/test_ui
+test: $(BUILD)/test_save $(BUILD)/test_proto $(BUILD)/test_runner $(BUILD)/test_auth $(BUILD)/test_ui $(BUILD)/test_ip_memory
 	$(BUILD)/test_save ../testdata/hash-vectors
 	$(BUILD)/test_proto
 	$(BUILD)/test_runner
 	$(BUILD)/test_auth ../testdata/pair-vectors.txt
 	$(BUILD)/test_ui
+	$(BUILD)/test_ip_memory
 
 $(BUILD)/test_save: tests/test_save.cpp $(SYNC_SRC) source/sync/*.h tests/check.h
 	@mkdir -p $(BUILD)
@@ -34,6 +35,10 @@ $(BUILD)/test_auth: tests/test_auth.cpp source/net/auth.cpp source/net/auth.h so
 $(BUILD)/test_ui: tests/test_ui.cpp source/ui/state_style.cpp source/ui/ip_pick.cpp source/ui/*.h tests/check.h
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ tests/test_ui.cpp source/ui/state_style.cpp source/ui/ip_pick.cpp
+
+$(BUILD)/test_ip_memory: tests/test_ip_memory.cpp source/net/ip_memory.cpp source/net/ip_memory.h source/sync/state_file.h tests/check.h
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_ip_memory.cpp source/net/ip_memory.cpp
 
 clean:
 	rm -rf $(BUILD)
