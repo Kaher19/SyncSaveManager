@@ -1,56 +1,75 @@
-# Implementation Plan: game titles from GameTDB and a pointer-first Wii UI (1.1.0)
+# Implementation Plan: offline home screen, click sounds, remembered PC IP (1.2.0)
 
-Source spec: spec/SPEC-game-titles-and-pointer-ui.md
+Source spec: spec/SPEC-offline-home-sounds-ip-memory.md
 
 ## Overview
 
-Both apps show game titles instead of 4-letter IDs. The desktop downloads GameTDB's `wiitdb.zip`, with each save's `banner.bin` as the offline fallback. The Wii gets titles from the PC with a new `TITLES` command and falls back to its own `banner.bin`. The Wii UI becomes buttons-only: you point and click with A, the D-pad still works, a hint bar describes the button you're on, and a popover shows a row's details.
+Wii only. A Wii that has synced before opens on its game list right away, while the connection runs in the background on a status line: main IP, a 12 s countdown, retries. The app remembers the IPs that worked: the main IP, plus recents shown in the picker, which connect on one click. The IP picker is never offered automatically; it opens from a "Change PC IP" button. State labels get shorter, and states whose icon defines itself show only the icon. Every button click plays an original soft keyboard "thock", repeated while a ▲/▼ is held. The sound is approved by the user before anything else starts.
 
 ## Architecture Decisions
 
-- **GameTDB XML is parsed with a small tag scanner**, not an XML crate. We only read a few known tags, and `zip` and `reqwest` are already dependencies.
-- **Title lookup is one function, `games::info(id, save_dir)`**: GameTDB first, then `banner.bin`, then the ID. The table and `TITLES` both use it.
-- **`TITLES` is stateless**: explicit IDs, in batches of at most 40, to fit `MAX_LINE` (255 bytes). Older peers answer `ERR`, and the Wii then falls back.
-- **Only the title is cached in `state.txt`** (`title.<ID4>=`). Publisher, region and year exist only for the session, in `GameRow`.
-- **Hint bar:** each `Screen` keeps a list of `(button, hint msgid)` pairs. `tick()` shows the hint of the button that is over or selected. libgui already sets `STATE::SELECTED` for both the IR pointer and D-pad focus.
+- **The sound is synthesized by a checked-in script** (`scripts/gen-click.py`, Python stdlib only: `wave`, `math`, `random`), which writes WAVs for review and the raw PCM for the build. There is no sample source and no new dependency. It is played with libgui's `GuiSound(SOUND::PCM)`.
+- **One place plays the click:** the `Screen` helper that already registers every button (`addButton`). A button going to `CLICKED`, or a hold-repeat step, calls `playClick()`. Screens don't play sounds themselves.
+- **IP memory is pure logic in a new `source/net/ip_memory.cpp`** (no libogc calls), so it is host-tested: `last_ip` → `main_ip` migration, `recent_ips` push/dedupe/cap 3, the picker filter (≤2, ≠ selected), and the countdown/retry text from elapsed rounds.
+- **"Connected" is a snapshot flag** (`pcConnected`), separate from `phase`. The offline home is `Phase::Ready` with `pcConnected = false`. Unpaired / Pairing / BadPc still switch the whole screen.
+- **Offline rows reuse the existing NAND scan + hash code**, with state `unverified` ("Unchecked"). No sync logic changes: nothing is decided without the PC.
+- **The connect icon** is a new original SVG in `assets/icons/`, rendered by `scripts/render-assets.sh` like the state glyphs.
+
+## Dependency Graph
+
+```
+T1 sound gen ──(USER APPROVAL GATE)──► T2 click in app ──► T8 picker recents + scroll repeat
+                                                        │
+T3 ip_memory (host tests) ──► T4 worker: main_ip, probe, countdown ──► T5 offline home (worker)
+                                                                          │
+                                                       T6 main status line + disabled actions
+                                                       T7 Change PC IP buttons (status, settings)
+T9 state labels + rule text (independent of the others, after the gate)
+T10 release 1.2.0 (last)
+```
 
 ## Task List
 
 See `tasks/todo.md` for acceptance criteria per task.
 
-### Phase 1: titles on the desktop
-- [x] T1: `banner.bin` title decode (desktop)
-- [x] T2: GameTDB XML parse into ID4 → GameInfo
-- [x] T3: GameTDB download and 30-day cache, with the `games::info` lookup
-- [x] T4: Desktop table with title and details columns, plus Pair wording
+### Phase 0: sound (blocking gate)
+- [ ] T1: Click sound generator; WAVs for review; iterate until the user approves
 
-### Checkpoint A: `cargo test`, Windows build, screenshot of the table
+### ⛔ Gate: the user approves the sound. No other task starts before this.
 
-### Phase 2: titles on the Wii
-- [x] T5: `TITLES` command on the server, and `docs/protocol.md`
-- [x] T6: Wii `banner.bin` decode, with the title in `GameRow`
-- [x] T7: Wii requests `TITLES`, parses the reply and caches it in `state.txt`
+### Phase 1: click in the app, IP memory
+- [ ] T2: `click.pcm` in the build; click on every press; hold-repeat clicks in the IP picker
+- [ ] T3: `ip_memory` module + host tests
+- [ ] T4: Worker: `main_ip` after AUTH OK, TCP probe first, countdown/retry in the snapshot, no auto picker
 
-### Checkpoint B: host tests, Wii build, Dolphin mock shows titles
+### Checkpoint A: host tests, Wii build, the real app in Dolphin connects and stores `main_ip`
 
-### Phase 3: pointer-first Wii UI
-- [x] T8: Button helper without key glyphs, plus the hint bar; main screen buttons and titles
-- [x] T9: Row popover on the main screen
-- [x] T10: Conflict, status, IP picker, settings and summary screens as buttons only; es.lang
+### Phase 2: offline home
+- [ ] T5: Worker publishes the offline list (Unchecked) before connecting, when `base.*` exists
+- [ ] T6: Main screen status line (connecting / countdown / retry / not found / connected); actions disabled while offline
+- [ ] T7: "Change PC IP" in Settings, on the first-time search screen, and on the status line
 
-### Checkpoint C: mock `.dol` in Dolphin, everything works with the pointer only and with the D-pad only
+### Checkpoint B: mock `.dol` in Dolphin shows the offline home and the countdown; pointer-only and D-pad-only both work
 
-- [x] T11: Release 1.1.0: version everywhere, spec status, artifacts copied
+### Phase 3: picker and labels
+- [ ] T8: Picker's recent IPs (one-click connect, connect icon, hint); list scroll ▲/▼ auto-repeat with clicks
+- [ ] T9: Short state labels; icon-only for Synced/Upload/Download; es.lang; rule text in CLAUDE.md and design-system
+
+### Checkpoint C: everything in Dolphin (real + mock); user test on hardware
+
+- [ ] T10: Release 1.2.0
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| The GameTDB download fails or the site changes | Medium | Keep the old cache; `banner.bin` fallback; nothing blocks on it |
-| Titles longer than the Wii row | Low | Ellipsize at a fixed width; the full title is in the popover |
-| Wii font lacks glyphs (JP/KO) | Low | Spanish/English locales are Latin; ID fallback |
-| libgui hover state on non-button rows | Medium | Rows are invisible `GuiButton`s, so they get over/selected state for free |
+| The sound takes many iterations | Schedule | It is the gate by design; the other tasks wait, and nothing is half-built |
+| ASND voice limits make rapid repeat clicks glitch | Medium | Restart the same voice instead of stacking; check in Dolphin, then on hardware |
+| Hashing the NAND before the PC connects delays the first frame | Medium | Show the list with cached titles first; hashes fill in as they finish (worker-side) |
+| A worker race between the offline list and the first CHECK result | Medium | One worker thread owns both, in order; the UI only reads snapshots |
+| A `state.txt` from 1.1.0 | Low | Migrate `last_ip` → `main_ip` on load; host test |
+| Icon-only states are less clear to new users | Low | The full sentence is always in the popover and the hint bar |
 
-## Open Questions (from the spec, not settled here)
+## Open Questions
 
-- Cover art on the desktop; a manual "update game database" action; titles in scripts the Wii font lacks.
+- None blocking. The sound's character and volume are settled at the T1 gate.

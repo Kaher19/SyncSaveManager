@@ -1,79 +1,98 @@
-# Tasks: game titles from GameTDB and a pointer-first Wii UI (1.1.0)
+# Tasks: offline home screen, click sounds, remembered PC IP (1.2.0)
 
-Source spec: spec/SPEC-game-titles-and-pointer-ui.md
+Source spec: spec/SPEC-offline-home-sounds-ip-memory.md
 
-Verification for every task:
-- Desktop: `cargo test` (in `syncsavemanager-desktop/`) plus the Windows build.
-- Wii: `make -f Makefile.host test` plus `make -f Makefile.wii` (in `syncsavemanager-wii/`).
+Verification for every task (in `syncsavemanager-wii/`):
+- `make -f Makefile.host test`, then `make -f Makefile.wii`.
+- Copy the real `.dol` to the Dolphin folder, or the mock build to `SyncSaveManager-Mock`, per CLAUDE.md.
 
-## Phase 1: titles on the desktop
+## Phase 0: sound (blocking gate)
 
-- [x] **T1: Desktop reads a title from `banner.bin`.** `save::banner::title(bytes) -> Option<String>`: magic `WIBN`, UTF-16BE at 0x20 (32 units), trimmed at NUL; subtitle at 0x60. Tests: a fixture banner, a short or garbage file → None. *Files: `src/save/banner.rs`, `src/save/mod.rs`. S*
-- [x] **T2: GameTDB XML parse.** `games::tdb::parse(xml, lang) -> HashMap<ID4, GameInfo{title, region, developer, publisher, year, genres, players, online_players, rating}>`. Keeps the first `<game>` per ID4; locale is `lang`, then EN, then the `name` attribute. Tests: a fixture with RSPE01 plus an RMCE02 hack after RMCE01, a missing ES locale, and an empty field. *Files: `src/games/mod.rs`, `src/games/tdb.rs`, `src/main.rs` (mod). M*
-- [x] **T3: Download, cache and lookup.**
-  - A background thread at startup: if `<app data>/gametdb/wiitdb.xml` is missing or older than 30 days, download `wiitdb.zip?LANG=..`, unzip to a temp file and rename it into place. Errors are logged and the old copy is kept.
-  - `games::info(id, dolphin save dir)`: GameTDB → `banner.bin` → ID.
-  - Tests: the staleness decision; lookup order with a fake DB and a fake save.
-  - *Files: `src/games/mod.rs`, `src/main.rs`. M*
-- [x] **T4: Desktop table.**
-  - Columns: State · Title (ID4 + region muted under it) · Publisher · Year · Genre · Players · SHA-256 · Wii · actions.
-  - Footer "Game data: GameTDB (date)".
-  - The pairing wait text says "click Pair on it".
-  - es strings.
-  - Check: screenshot with the fixture.
-  - *Files: `src/ui/mod.rs`, `src/ui/i18n.rs`. M*
+- [ ] **T1: Click sound, approved by the user.**
+  - `scripts/gen-click.py` (stdlib only) synthesizes a soft, low "thock": under 40 ms, attack under 2 ms, energy mostly 300–1500 Hz, 16-bit mono 48 kHz.
+  - Writes:
+    - `click.wav`: one press.
+    - `click-hold.wav`: about 1.5 s of held ▲/▼ (a first press, a pause of about 1/3 s, then about 15 clicks/s with ±3% pitch and ±10% volume).
+  - Copies both to `Downloads\SyncSavesManager\sound-review\` for listening.
+  - **Gate:** the user listens and asks for changes; repeat until they say it's approved. Record the final parameters in the script.
+  - *Files: `scripts/gen-click.py`. S (plus iterations)*
 
-**Checkpoint A:** all desktop tests pass, the Windows build is clean, and the screenshot shows titles.
+**⛔ Nothing below starts until T1 is approved.**
 
-## Phase 2: titles on the Wii
+## Phase 1: click in the app, IP memory
 
-- [x] **T5: `TITLES` on the server.**
-  - Parse `TITLES <ID4>...` (1–40 valid IDs, else 400). It requires auth.
-  - Reply `OK n` plus tab lines; values are stripped of `\t` and `\n`, `-` when unknown.
-  - Document it in `docs/protocol.md`.
-  - Tests: parse, plus a round trip on the test server.
-  - *Files: `src/server/proto.rs`, `src/server/mod.rs`, `docs/protocol.md`. M*
-- [x] **T6: Wii reads `banner.bin`.**
-  - `bannerTitle(bytes) -> std::string` (UTF-16BE → UTF-8, NUL-trimmed), as a host test.
-  - The scan reads `data/banner.bin` and fills a new `GameRow.title`.
-  - *Files: `source/sync/save.cpp`/`.h` (or a new `banner.cpp`), `source/nand/scan.cpp`, `source/app_state.h`, `tests/test_save.cpp`. M*
-- [x] **T7: Wii asks the PC for titles.**
-  - After LIST: `TITLES` in batches of 40; parse the lines (host test in `test_proto`).
-  - Fill `GameRow.title`, `region`, `publisher` and `year`; cache `title.<ID4>` in `state.txt`.
-  - On `ERR`, keep the banner or cached title.
-  - The mock build shows titles.
-  - *Files: `source/net/proto.cpp`/`.h`, `source/app.cpp`, `tests/test_proto.cpp`. M*
+- [ ] **T2: Click in the app.**
+  - `gen-click.py` also writes `syncsavemanager-wii/data/click.pcm`, big-endian as GuiSound expects; check it against libgui's PCM loader.
+  - `playClick(float pitch = 1, float vol = 1)` in `ui.cpp`.
+  - The `Screen` button helper plays it once when a button is clicked (pointer or D-pad + A). No sound on hover or focus.
+  - IP picker ▲/▼: each hold-repeat step clicks, with variation; it stops on release.
+  - Acceptance: in Dolphin, every button clicks once; holding ▲ clicks continuously, with no glitch.
+  - *Files: `scripts/gen-click.py`, `data/click.pcm`, `source/ui/ui.cpp`/`.h`, `source/ui/screen.h`, `source/ui/ip_picker_screen.cpp`. M*
+- [ ] **T3: `ip_memory` module.**
+  - `migrate(StateMap&)`: `last_ip` → `main_ip`.
+  - `remember(StateMap&, ip)`: sets `main_ip` and pushes to the front of `recent_ips`, deduped, at most 3.
+  - `recentFor(StateMap&, selected)`: at most 2, never `selected`.
+  - `countdownText(roundsElapsed)`: seconds left (12 → 0) and the retry number.
+  - Host tests for each, including an empty, a full and a duplicate list.
+  - *Files: `source/net/ip_memory.cpp`/`.h`, `tests/test_ip_memory.cpp`, `Makefile.host`, `Makefile.wii` (if sources are listed). S*
+- [ ] **T4: Worker connection flow.**
+  - `migrate` on load.
+  - With `main_ip`: a TCP probe on 48201 first, then broadcast + HELLO rounds.
+  - Publish `searchIp`, `secondsLeft` and `retry` each 1 s step.
+  - Remove `offerIpPicker` and its auto button.
+  - `remember()` only after AUTH OK, not on discovery.
+  - Acceptance: with the PC on, `main_ip` is saved after pairing; with an unpaired PC it isn't saved.
+  - *Files: `source/app.cpp`, `source/app_state.h`, `source/ui/status_screen.cpp`. M*
 
-**Checkpoint B:** all host tests pass, the Wii build is clean, and the mock `.dol` shows titles.
+**Checkpoint A:** host tests pass, the build is clean, and the real `.dol` in Dolphin connects and writes `main_ip` + `recent_ips` to `state.txt`.
 
-## Phase 3: pointer-first Wii UI
+## Phase 2: offline home
 
-- [x] **T8: Hint bar, and the main screen as buttons.**
-  - `button()` drops the key glyph.
-  - `Screen::addButton(msgid, hint, ...)` records the hint. `tick` shows the over/selected button's hint at y≈392.
-  - Main screen buttons:
-    - Sync all, Refresh, Settings.
-    - Resolve conflicts (n) and Install update x.y.z, when they apply.
-    - ▲/▼ scroll.
-  - Rows show the title (ellipsized) instead of the ID.
-  - The 1, 2, + and − shortcuts are removed.
-  - *Files: `source/ui/ui.cpp`/`.h`, `source/ui/screen.h`, `source/ui/main_screen.cpp`/`.h`. M*
-- [x] **T9: Row popover.**
-  - Each row is an invisible `GuiButton`.
-  - When it is over or selected, a card shows: title, ID4 + region, publisher + year, a one-sentence state explanation, files + size, and hash[0:16].
-  - The card sits over the list, never over the hint bar or the buttons.
-  - *Files: `source/ui/main_screen.cpp`/`.h`, `source/ui/state_style.cpp` (state sentence), `tests/test_ui.cpp`. M*
-- [x] **T10: The other screens as buttons only.**
-  - Conflict: title instead of ID; "Keep this Wii's" / "Keep the PC's" / "Decide later" buttons.
-  - Status: an "Enter the PC's IP" button.
-  - IP picker: ▲/▼ per octet, Connect and Back.
-  - Settings and summary: no glyphs. B is only "back".
-  - es.lang for every new msgid.
-  - *Files: `source/ui/conflict_screen.cpp`, `status_screen.cpp`, `ip_picker_screen.cpp`, `settings_screen.cpp`, `summary_screen.cpp`, `data/es.lang`. L (mechanical, same pattern)*
+- [ ] **T5: Offline list from the worker.**
+  - When `state.txt` has any `base.*`: after the SD mount, scan the NAND, then publish `Phase::Ready` with `pcConnected = false`. Every row is `unverified`, with its cached title and local hash.
+  - Then `findPc` runs. After AUTH, the first CHECK updates the rows in place.
+  - Unpaired / BadPc / Pairing still take over the full screen.
+  - Mock: a variant that starts offline and connects after about 15 s, so the countdown and the retry can be seen.
+  - *Files: `source/app.cpp`, `source/app_state.h`, mock data in `source/app.cpp` or `main.cpp`. M*
+- [ ] **T6: Main screen status line.**
+  - Under the header, one line with icon + color + text:
+    - "Connecting to PC at IP: x · N s"
+    - "· retry n · N s"
+    - "PC not found" (coral) + Change PC IP
+    - "Looking for your PC..." (no main IP)
+    - "PC: name (ip)" (turquoise)
+  - Sync all / Refresh / Resolve are dimmed and unclickable while offline, with a hint saying why.
+  - es.lang entries for the new strings.
+  - *Files: `source/ui/main_screen.cpp`/`.h`, `source/ui/header.cpp`, `data/es.lang`. M*
+- [ ] **T7: Change PC IP buttons.**
+  - On the first-time "Looking for your PC..." screen: a normal button, not pre-focused.
+  - In Settings.
+  - On the main status line when "PC not found".
+  - The picker opens pre-filled with `main_ip` (or the Wii's subnet).
+  - *Files: `source/ui/status_screen.cpp`, `source/ui/settings_screen.cpp`, `source/ui/main_screen.cpp`, `source/ui/ip_picker_screen.cpp`, `data/es.lang`. S*
 
-**Checkpoint C:** the mock `.dol` in Dolphin works with the pointer only and with the D-pad only, and no screen mentions 1, 2, + or −.
+**Checkpoint B:** in Dolphin, the mock `.dol` shows the offline list, the 12 s countdown, "PC not found", "retry 2", and then connected. Pointer-only and D-pad-only both work. No picker pops up by itself.
 
-- [x] **T11: Release 1.1.0.**
-  - Update Cargo.toml/lock, `version.h`, `meta.xml` and the README badge; the spec's `Status: implemented`.
-  - Build, then copy the `.dol` and exe to Dolphin and Downloads.
+## Phase 3: picker and labels
+
+- [ ] **T8: Picker recents and scroll repeat.**
+  - Draw a new connect icon (`assets/icons/connect.svg` → `data/connect.png`, 24 px, via `render-assets.sh`).
+  - Under the selector: up to 2 buttons [icon + IP] from `recentFor(state, selected)`, refreshed when the selector changes.
+  - One click connects (same as Connect). Hint: "Connect to the PC at x now."
+  - Main list ▲/▼ scroll: hold-repeat at the picker's rate, with a click per step.
+  - *Files: `assets/icons/connect.svg`, `scripts/render-assets.sh`, `data/connect.png`, `source/ui/ip_picker_screen.cpp`/`.h`, `source/ui/main_screen.cpp`, `source/ui/ui.cpp`, `data/es.lang`. M*
+- [ ] **T9: State labels.**
+  - `state_style`: Synced / Upload / Download are icon-only in the list. Unchecked / Conflict / No cloud keep a label of ≤10 characters (es: Al día, Subir, Bajar, Sin revisar, Conflicto, Sin nube).
+  - Popover and hint bar keep the full sentence.
+  - Update `test_ui.cpp` with a ≤10-char check on every es/en label, and `es.lang`.
+  - Rule text in `CLAUDE.md` (§19.6 line) and `spec/design-system.md`: "icon + color, plus text unless the icon defines itself".
+  - *Files: `source/ui/state_style.cpp`/`.h`, `source/ui/main_screen.cpp`, `tests/test_ui.cpp`, `data/es.lang`, `CLAUDE.md`, `spec/design-system.md`. S*
+
+**Checkpoint C:** real and mock `.dol` in Dolphin; the user tests on hardware.
+
+- [ ] **T10: Release 1.2.0.**
+  - Update Cargo.toml/lock, `version.h`, `meta.xml` and the README badge, and set the spec to `Status: implemented`.
+  - Fold the outcome into `SPEC-wii-ui.md`.
+  - Build, then copy the normal, log and mock builds to Dolphin and Downloads.
+  - No tag until asked.
   - *XS*
