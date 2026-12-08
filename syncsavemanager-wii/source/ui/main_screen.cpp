@@ -95,7 +95,8 @@ void MainScreen::build(const AppSnapshot& s)
 		GuiImage* icon = add<GuiImage>(stateGlyph(st.icon));
 		icon->setAlignment(ALIGN_H::LEFT, ALIGN_V::TOP);
 		icon->setPosition(36, y + 7);
-		addText(st.label, 16, st.color, 70, y + 10);
+		if (!st.iconOnly)
+			addText(st.label, 16, st.color, 70, y + 10);
 		window.append(fittedText(owned, g.title.empty() ? g.id : g.title, 18, kSurface, 206, y + 8, 280));
 		addText(g.hash.substr(0, 8), 14, kMuted, 496, y + 11);
 		GuiButton* hit = add<GuiButton>(548, kRowH);

@@ -53,7 +53,7 @@ See `tasks/todo.md` for acceptance criteria per task.
 
 ### Phase 3: picker and labels
 - [x] T8: Picker's recent IPs (one-click connect, connect icon, hint); list scroll ▲/▼ auto-repeat with clicks
-- [ ] T9: Short state labels; icon-only for Synced/Upload/Download; es.lang; rule text in CLAUDE.md and design-system
+- [x] T9: Short state labels; icon-only for Synced/Upload/Download; es.lang; rule text in CLAUDE.md and design-system
 
 ### Checkpoint C: everything in Dolphin (real + mock); user test on hardware
 

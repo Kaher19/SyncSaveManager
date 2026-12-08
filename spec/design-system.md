@@ -42,16 +42,16 @@ Contrast: turquoise and coral are **not** readable as text on `surface`. On ligh
 
 ## Per-game state styling (replaces the generic colors of §17.2)
 
-| State | Icon | Token | Label (es / en) |
-|---|---|---|---|
-| Up to date | ✔ | `turquoise` | Al día / Up to date |
-| Pending upload | ↑ | `indigo` (`indigo-light` on dark) | Pendiente de subir / Pending upload |
-| Pending download | ↓ | `indigo` (`indigo-light` on dark) | Pendiente de bajar / Pending download |
-| Conflict | ⚠ | `coral` | Conflicto / Conflict |
-| Unverified | ? | `muted` | No verificado / Unverified |
-| No cloud | ☁✖ | `muted` | Sin nube / No cloud |
+| State | Icon | Token | Label (es / en) | Wii list (short, since 1.2.0) |
+|---|---|---|---|---|
+| Up to date | ✔ | `turquoise` | Al día / Up to date | icon only (Al día / Synced) |
+| Pending upload | ↑ | `indigo` (`indigo-light` on dark) | Pendiente de subir / Pending upload | icon only (Subir / Upload) |
+| Pending download | ↓ | `indigo` (`indigo-light` on dark) | Pendiente de bajar / Pending download | icon only (Bajar / Download) |
+| Conflict | ⚠ | `coral` | Conflicto / Conflict | Conflicto / Conflict |
+| Unverified | ? | `muted` | No verificado / Unverified | Sin revisar / Unchecked |
+| No cloud | ☁✖ | `muted` | Sin nube / No cloud | Sin nube / No cloud |
 
-Always show icon + color + text, never color alone. State icons are drawn as small PNG/SVG glyphs, not font characters, because libgui fonts may not include them.
+Always show icon + color, never color alone, and text unless the icon defines itself: an icon whose meaning can't be mistaken without words (✔ done, ↑ up, ↓ down) may stand alone. Every state still has its text one point away (the Wii's row popover and hint bar). The Wii list has little room, so it uses the short column: a shown label is at most 11 characters in es and en (checked by `tests/test_ui.cpp`). The desktop has room and keeps the full labels. State icons are drawn as small PNG/SVG glyphs, not font characters, because libgui fonts may not include them.
 
 ## Typography
 

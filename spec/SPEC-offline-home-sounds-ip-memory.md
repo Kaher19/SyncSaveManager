@@ -76,7 +76,7 @@ Once a Wii has synced at least once, opening the app should feel like opening a 
 | Unverified | no | Unchecked / Sin revisar | full sentence |
 | No cloud | no | No cloud / Sin nube | full sentence |
 
-- A label that is shown is at most **10 characters** in both languages. The icon comes first and is the largest element in the state column.
+- A label that is shown is at most **11 characters** in both languages (10 was the first draft; "Sin revisar" from the approved table is 11). The icon comes first and is the largest element in the state column.
 - The popover and the settings legend use the short names too: Synced / Al día, Upload / Subir, Download / Bajar.
 - The same short labels apply to summary counts ("%d synced", "%d uploaded", …) only if those overflow (check on screen; don't rename on principle).
 
@@ -99,7 +99,7 @@ Once a Wii has synced at least once, opening the app should feel like opening a 
 4. No picker pops up by itself while connecting. The picker opens only from "Change PC IP".
 5. `main_ip` changes only after AUTH OK. Discovery of an unpaired PC doesn't change it. A 1.1.0 `state.txt` with `last_ip` keeps working (migrated).
 6. The picker's recent list never shows the IP in the selector, never shows more than 2 entries, and updates when the selector changes. One click on a recent IP starts connecting to it; its button shows the connect icon and its hint text says so.
-7. Synced / Upload / Download rows show icon + color only. Conflict / Unchecked / No cloud show icon + color + a label of ≤10 characters in es and en. Every state's full sentence is reachable (popover / hint bar). The rule text is updated in `CLAUDE.md` and `spec/design-system.md`.
+7. Synced / Upload / Download rows show icon + color only. Conflict / Unchecked / No cloud show icon + color + a label of ≤11 characters in es and en. Every state's full sentence is reachable (popover / hint bar). The rule text is updated in `CLAUDE.md` and `spec/design-system.md`.
 8. You have approved the click sound (gate) before any other task starts. Every button press clicks once. Holding any ▲/▼ (picker and list scroll) repeats the action and the click at the repeat rate, and stops on release. No sound on hover. No audible glitch in Dolphin.
 9. Sync all / Refresh / resolve are disabled while not connected, and their hint text says so.
 10. Host tests for `recent_ips` (push, dedupe, cap at 3, filter-by-selected → at most 2), the `last_ip` → `main_ip` migration, and the countdown/retry text (seconds left and retry number from elapsed rounds).

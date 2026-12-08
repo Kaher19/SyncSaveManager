@@ -81,8 +81,8 @@ Verification for every task (in `syncsavemanager-wii/`):
   - One click connects (same as Connect). Hint: "Connect to the PC at x now."
   - Main list ▲/▼ scroll: hold-repeat at the picker's rate, with a click per step.
   - *Files: `assets/icons/connect.svg`, `scripts/render-assets.sh`, `data/connect.png`, `source/ui/ip_picker_screen.cpp`/`.h`, `source/ui/main_screen.cpp`, `source/ui/ui.cpp`, `data/es.lang`. M*
-- [ ] **T9: State labels.**
-  - `state_style`: Synced / Upload / Download are icon-only in the list. Unchecked / Conflict / No cloud keep a label of ≤10 characters (es: Al día, Subir, Bajar, Sin revisar, Conflicto, Sin nube).
+- [x] **T9: State labels.**
+  - `state_style`: Synced / Upload / Download are icon-only in the list. Unchecked / Conflict / No cloud keep a label of ≤11 characters (es: Al día, Subir, Bajar, Sin revisar, Conflicto, Sin nube).
   - Popover and hint bar keep the full sentence.
   - Update `test_ui.cpp` with a ≤10-char check on every es/en label, and `es.lang`.
   - Rule text in `CLAUDE.md` (§19.6 line) and `spec/design-system.md`: "icon + color, plus text unless the icon defines itself".
