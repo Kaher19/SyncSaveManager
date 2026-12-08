@@ -3,8 +3,14 @@
 #include <stdio.h>
 
 #include "app.h"
-#include "drivers/InputController.h"
+#include "net/ip_memory.h"
 #include "ui/header.h"
+
+// SPEC-offline-home-sounds-ip-memory §4: the last IPs that worked, other than the one in the selector.
+std::vector<std::string> IpPickerScreen::recentFor(const AppSnapshot& s) const
+{
+	return recentIps({{"recent_ips", s.recentIpList}}, pick.text());
+}
 
 void IpPickerScreen::build(const AppSnapshot& s)
 {
@@ -32,6 +38,22 @@ void IpPickerScreen::build(const AppSnapshot& s)
 			addText(".", 30, kMuted, x + 112, 222);
 		down[i] = addButton("\xE2\x86\x93", "Lower this number. Hold A to go faster.", x + 32, 274, 40);
 	}
+	recentShown = recentFor(s);
+	for (size_t i = 0; i < 2; i++)
+	{
+		recent[i] = nullptr;
+		if (i >= recentShown.size())
+			continue;
+		if (i == 0)
+			addText("Recent", 16, kMuted, 48, 350);
+		recentHint[i] = TrFormat("Connect to the PC at %s now.", recentShown[i].c_str());
+		int x = 140 + (int)i * 230;
+		recent[i] = addButton(recentShown[i], recentHint[i].c_str(), x, 340, 214);
+		GuiImage* icon = owned.make<GuiImage>(connectImage());
+		icon->setAlignment(ALIGN_H::LEFT, ALIGN_V::MIDDLE);
+		icon->setPosition(14, 0);
+		recent[i]->setIcon(icon);
+	}
 	connect = addButton("Connect", "Look for SyncSaveManager at this address.", 24, kButtonsY, 220);
 	back = addButton("Back", "Return without changing anything.", 412, kButtonsY, 180);
 	connect->setState(STATE::SELECTED);
@@ -46,13 +68,10 @@ void IpPickerScreen::step(int field, int delta)
 	num[field]->setRawText(n); // no rebuild: keeps the pointer/D-pad focus where it is
 }
 
-void IpPickerScreen::tick(const AppSnapshot&)
+void IpPickerScreen::tick(const AppSnapshot& s)
 {
-	uint32_t h = 0;
-	for (InputController* c : controller)
-		if (c)
-			h |= c->getPadData().buttons_h;
 	bool onArrow = false;
+	GuiButton* focused = nullptr; // the arrow in use, to keep focus on it if the recent list changes
 	for (int i = 0; i < 4; i++)
 	{
 		for (int d : {1, -1})
@@ -63,24 +82,45 @@ void IpPickerScreen::tick(const AppSnapshot&)
 				step(i, d);
 				held = 0;
 			}
-			if (b->getState() == STATE::SELECTED && (h & INPUT_BTN_A))
-			{
+			if (b->getState() == STATE::SELECTED && (heldButtons() & INPUT_BTN_A))
 				onArrow = true;
-				if (++held > 20 && held % 4 == 0) // after ~1/3 s, 15 steps per second
-				{
-					step(i, d);
-					playRepeatClick();
-				}
-			}
+			if (repeatStep(b, held))
+				step(i, d);
+			if (b->getState() == STATE::SELECTED)
+				focused = b;
 		}
 	}
 	if (!onArrow)
 		held = 0;
+	for (int i = 0; i < 2; i++)
+		if (clicked(recent[i]))
+		{
+			appSetPcIp(ipPickFrom(recentShown[i]).address()); // one click connects (§4)
+			uiBack();
+			return;
+		}
 	if (clicked(connect))
 	{
 		appSetPcIp(pick.address());
 		uiBack();
+		return;
 	}
-	else if (clicked(back) || (pressedButtons() & INPUT_BTN_B))
+	if (clicked(back) || (pressedButtons() & INPUT_BTN_B))
+	{
 		uiBack();
+		return;
+	}
+	if (recentFor(s) != recentShown) // the selector reached (or left) a recent IP
+	{
+		int arrow = -1;
+		for (int i = 0; i < 8; i++)
+			if ((i < 4 ? up[i] : down[i - 4]) == focused)
+				arrow = i;
+		rebuild(s);
+		if (arrow >= 0)
+		{
+			connect->setState(STATE::DEFAULT);
+			(arrow < 4 ? up[arrow] : down[arrow - 4])->setState(STATE::SELECTED);
+		}
+	}
 }

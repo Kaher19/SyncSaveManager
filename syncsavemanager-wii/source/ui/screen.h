@@ -73,8 +73,21 @@ inline bool clicked(GuiButton* b)
 	return true;
 }
 
-// Buttons pressed this frame on any controller.
+// Buttons pressed this frame / held down, on any controller.
 uint32_t pressedButtons();
+uint32_t heldButtons();
+
+// Hold-to-repeat for ▲/▼ buttons: true on the frames a held A should step again (after ~1/3 s, 15 per second),
+// with a click each time. `held` counts frames; reset it to 0 when A is released or the button changes.
+inline bool repeatStep(GuiButton* b, int& held)
+{
+	if (!b || b->getState() != STATE::SELECTED || !(heldButtons() & INPUT_BTN_A))
+		return false;
+	if (++held <= 20 || held % 4 != 0)
+		return false;
+	playRepeatClick();
+	return true;
+}
 
 // UI-only navigation (main.cpp): screens that don't depend on the worker's phase.
 void uiOpenIpPicker();

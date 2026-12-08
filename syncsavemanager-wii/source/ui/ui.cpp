@@ -8,6 +8,7 @@
 #include "click_pcm.h"
 #include "es_mo.h"
 #include "drivers/InputController.h"
+#include "connect_png.h"
 #include "mark_png.h"
 #include "player1_point_png.h"
 #include "player2_point_png.h"
@@ -23,6 +24,7 @@
 GuiTrigger trigA, trigB;
 static GuiImageData* glyphs[6];
 static GuiImageData* mark;
+static GuiImageData* connectGlyph;
 static GuiImageData* pointerData[4];
 static GuiWindow* pointerLayer;
 static GuiImage* pointers[4];
@@ -37,6 +39,7 @@ void uiInit()
 	for (int i = 0; i < 6; i++)
 		glyphs[i] = new GuiImageData(pngs[i]);
 	mark = new GuiImageData(mark_png);
+	connectGlyph = new GuiImageData(connect_png);
 	const uint8_t* hands[4] = {player1_point_png, player2_point_png, player3_point_png, player4_point_png};
 	pointerLayer = new GuiWindow(640, 480);
 	for (int i = 0; i < 4; i++)
@@ -60,6 +63,7 @@ void uiInit()
 
 GuiImageData* stateGlyph(StateIcon icon) { return glyphs[(int)icon]; }
 GuiImageData* markImage() { return mark; }
+GuiImageData* connectImage() { return connectGlyph; }
 
 void playRepeatClick()
 {

@@ -14,6 +14,7 @@ protected:
 private:
 	static const int kRows = 6, kListY = 98, kRowH = 38;
 	int first = 0; // first visible game
+	int scrollHeld = 0; // frames A has been held on ▲/▼, for auto-repeat
 	GuiButton* sync = nullptr;
 	GuiButton* refresh = nullptr;
 	GuiButton* settings = nullptr;

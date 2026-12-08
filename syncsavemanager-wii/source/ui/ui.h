@@ -15,6 +15,7 @@ inline PixelColor px(Rgba c, uint8_t alpha = 0xFF) { return {c.r, c.g, c.b, alph
 void uiInit();                      // decodes images, picks the language; call once after the font is up
 GuiImageData* stateGlyph(StateIcon icon);
 GuiImageData* markImage();
+GuiImageData* connectImage(); // "connect now" glyph on the IP picker's recent IPs
 // One click for a hold-to-repeat step (a plain press already clicks through libgui).
 void playRepeatClick();
 // The hand pointer for each Wii Remote pointing at the screen; call after the screen's draw().

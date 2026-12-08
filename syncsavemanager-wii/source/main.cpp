@@ -39,6 +39,15 @@ static bool offlineHome(const AppSnapshot& s)
 	return background && !s.games.empty();
 }
 
+uint32_t heldButtons()
+{
+	uint32_t b = 0;
+	for (InputController* c : controller)
+		if (c)
+			b |= c->getPadData().buttons_h;
+	return b;
+}
+
 uint32_t pressedButtons()
 {
 	uint32_t b = 0;

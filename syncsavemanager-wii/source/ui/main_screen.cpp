@@ -107,8 +107,8 @@ void MainScreen::build(const AppSnapshot& s)
 		addText(s.message.empty() ? "No saves on this Wii yet." : s.message, 16, kMuted, 36, kListY + 16);
 	else
 	{
-		up = addButton("\xE2\x86\x91", "Scroll the list up.", 580, kListY, 40);
-		down = addButton("\xE2\x86\x93", "Scroll the list down.", 580, kListY + (kRows - 1) * kRowH, 40);
+		up = addButton("\xE2\x86\x91", "Scroll the list up. Hold A to go faster.", 580, kListY, 40);
+		down = addButton("\xE2\x86\x93", "Scroll the list down. Hold A to go faster.", 580, kListY + (kRows - 1) * kRowH, 40);
 		GuiText* range = owned.make<GuiText>(TrFormat("%d-%d of %d", first + 1, first + (n < kRows ? n : kRows), n).c_str(), 14, px(kMuted));
 		range->setAlignment(ALIGN_H::RIGHT, ALIGN_V::TOP);
 		range->setPosition(-24, kListY + kRows * kRowH + 4);
@@ -188,9 +188,13 @@ void MainScreen::tick(const AppSnapshot& s)
 	}
 	int n = (int)s.games.size();
 	int before = first;
-	if (clicked(down) && first + kRows < n)
+	bool stepDown = clicked(down) || repeatStep(down, scrollHeld);
+	bool stepUp = clicked(up) || repeatStep(up, scrollHeld);
+	if (!(heldButtons() & INPUT_BTN_A))
+		scrollHeld = 0;
+	if (stepDown && first + kRows < n)
 		first++;
-	if (clicked(up) && first > 0)
+	if (stepUp && first > 0)
 		first--;
 	if (first != before)
 	{

@@ -75,7 +75,7 @@ Verification for every task (in `syncsavemanager-wii/`):
 
 ## Phase 3: picker and labels
 
-- [ ] **T8: Picker recents and scroll repeat.**
+- [x] **T8: Picker recents and scroll repeat.**
   - Draw a new connect icon (`assets/icons/connect.svg` → `data/connect.png`, 24 px, via `render-assets.sh`).
   - Under the selector: up to 2 buttons [icon + IP] from `recentFor(state, selected)`, refreshed when the selector changes.
   - One click connects (same as Connect). Hint: "Connect to the PC at x now."
