@@ -40,7 +40,7 @@ See `tasks/todo.md` for acceptance criteria per task.
 ### Phase 1: click in the app, IP memory
 - [x] T2: `click.pcm` in the build; click on every press; hold-repeat clicks in the IP picker
 - [x] T3: `ip_memory` module + host tests
-- [ ] T4: Worker: `main_ip` after AUTH OK, TCP probe first, countdown/retry in the snapshot, no auto picker
+- [x] T4: Worker: `main_ip` after AUTH OK, TCP probe first, countdown/retry in the snapshot, no auto picker
 
 ### Checkpoint A: host tests, Wii build, the real app in Dolphin connects and stores `main_ip`
 

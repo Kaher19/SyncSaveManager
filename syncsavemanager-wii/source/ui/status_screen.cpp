@@ -34,12 +34,8 @@ void StatusScreen::build(const AppSnapshot& s)
 	}
 	if (s.phase == Phase::Searching && !s.wiiIp.empty())
 		addText(TrFormat("This Wii: %s  \xC2\xB7  the PC window shows its own address.", s.wiiIp.c_str()), 16, kMuted, 48, 260);
-	if (s.phase == Phase::Searching && s.offerIpPicker)
-	{
-		addText("Not found yet? Enter the address the PC window shows.", 16, kTurquoise, 48, 300);
-		enterIp = addButton("Enter the PC's IP", "Type the PC's address with on-screen arrows (shown as \"This PC\" in its window).", 48, 330, 280);
-		enterIp->setState(STATE::SELECTED);
-	}
+	if (s.phase == Phase::Searching)
+		enterIp = addButton("Change PC IP", "Choose the PC's address yourself (shown as \"This PC\" in its window).", 48, 330, 280);
 	if (s.phase == Phase::Unpaired)
 	{
 		pair = addButton("Pair", "Start pairing with the PC. Click \"Allow new console\" there first.", 48, 300, 220);
@@ -86,6 +82,6 @@ void StatusScreen::tick(const AppSnapshot& s)
 		pair->resetState();
 		appRequestPair();
 	}
-	if (s.phase == Phase::Searching && s.offerIpPicker && clicked(enterIp))
+	if (s.phase == Phase::Searching && clicked(enterIp))
 		uiOpenIpPicker();
 }

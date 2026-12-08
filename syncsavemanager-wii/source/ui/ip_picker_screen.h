@@ -7,7 +7,7 @@
 class IpPickerScreen : public Screen
 {
 public:
-	void open(const AppSnapshot& s) { pick = ipPickFrom(s.pcIp.empty() ? s.wiiIp : s.pcIp); }
+	void open(const AppSnapshot& s) { pick = ipPickFrom(!s.pcIp.empty() ? s.pcIp : !s.mainIp.empty() ? s.mainIp : s.wiiIp); }
 	void tick(const AppSnapshot& s) override;
 
 protected:

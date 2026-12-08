@@ -42,7 +42,12 @@ struct AppSnapshot
 	Phase phase = Phase::Starting;
 	std::string pcName, pcIp, wiiIp, mode, cloud, code, message, consoleId;
 	std::string updateVersion; // newer Wii app offered by the PC, empty if none
-	bool offerIpPicker = false; // discovery failed a few rounds: show the D-pad IP picker
+	// Looking for the PC: the IP being tried ("" = broadcast only) and when the search started (gettime() ticks).
+	// The UI turns the elapsed time into the countdown each frame (net/ip_memory.h searchClock).
+	std::string searchIp;
+	uint64_t searchSince = 0;
+	bool pcConnected = false;     // AUTH OK in this session
+	std::string mainIp, recentIpList; // state.txt main_ip / recent_ips, for the IP picker
 	std::vector<GameRow> games;
 	std::vector<ConflictInfo> conflicts; // still waiting for the user (§16.6)
 	std::string currentGame;

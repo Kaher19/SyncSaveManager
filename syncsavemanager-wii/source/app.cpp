@@ -5,6 +5,7 @@
 #include <map>
 #include <stdlib.h>
 #include <network.h>
+#include <ogc/lwp_watchdog.h>
 #include <unistd.h>
 #include <stdio.h>
 #include <vector>
@@ -23,6 +24,7 @@
 #include "net/auth.h"
 #include "net/client.h"
 #include "net/entropy.h"
+#include "net/ip_memory.h"
 #include "net/discovery.h"
 #include "net/proto.h"
 #include "sync/runner.h"
@@ -514,31 +516,51 @@ static std::string installUpdate(u32 pc, int port, StateMap& state)
 	return "";
 }
 
-// Finds the PC: last IP + broadcast every 2 s; a manual IP from the picker is tried first.
+// Finds the PC (SPEC-offline-home-sounds-ip-memory §2): every second a HELLO to the main IP (or the one picked
+// in the IP picker) plus the broadcasts. Once per 12 s try, the main IP's TCP port is probed too, so a firewall
+// that drops UDP doesn't hide the PC. A picked IP replaces the target for the rest of the session.
 static u32 findPc(StateMap& state, int& port, std::string& host)
 {
-	struct in_addr last = {0};
-	inet_aton(state["last_ip"].c_str(), &last);
-	say(Phase::Searching, Tr("Open SyncSaveManager on your PC (same network)."));
-	for (int round = 1; !stopping(); round++)
+	struct in_addr target = {0};
+	inet_aton(state["main_ip"].c_str(), &target);
+	u64 since = gettime();
+	publish([&](AppSnapshot& s) {
+		s.phase = Phase::Searching;
+		s.message = Tr("Open SyncSaveManager on your PC (same network).");
+		s.searchIp = target.s_addr ? state["main_ip"] : "";
+		s.searchSince = since;
+	});
+	int probedTry = 0;
+	while (!stopping())
 	{
 		u32 manual = manualIp.exchange(0);
-		u32 pc = discoverPc(manual ? manual : last.s_addr, 2000, port, host);
+		if (manual)
+		{
+			target.s_addr = manual;
+			since = gettime();
+			probedTry = 0;
+			std::string ip = inet_ntoa(target);
+			publish([&](AppSnapshot& s) {
+				s.searchIp = ip;
+				s.searchSince = since;
+			});
+		}
+		u32 pc = discoverPc(target.s_addr, 1000, port, host);
 		if (pc)
 			return pc;
-		// A typed IP skips UDP: if the PC's TCP port answers, use it even when discovery replies get lost.
+		int tryNo = searchClock(diff_sec(since, gettime())).retry;
+		if (!target.s_addr || tryNo == probedTry)
+			continue;
+		probedTry = tryNo;
 		Connection probe;
-		if (manual && probe.open(manual, 48201))
+		if (probe.open(target.s_addr, 48201))
 		{
-			LOG("worker: manual ip answered on tcp");
+			LOG("worker: tcp probe answered");
 			port = 48201;
 			host = "";
-			return manual;
+			return target.s_addr;
 		}
-		if (manual)
-			LOG("worker: manual ip did not answer on tcp");
-		if (round == 3)
-			publish([](AppSnapshot& s) { s.offerIpPicker = true; });
+		LOG("worker: tcp probe did not answer");
 	}
 	return 0;
 }
@@ -570,6 +592,12 @@ static void* run(void*)
 	LOG("worker: sd mounted");
 	StateMap state = loadState();
 	LOG("worker: state loaded");
+	if (migrateIp(state))
+		saveState(state);
+	publish([&](AppSnapshot& s) {
+		s.mainIp = state["main_ip"];
+		s.recentIpList = state["recent_ips"];
+	});
 	if (state["console_id"].empty())
 	{
 		u8 mac[6] = {0};
@@ -592,13 +620,7 @@ static void* run(void*)
 	publish([&](AppSnapshot& s) {
 		s.pcName = host;
 		s.pcIp = ipStr;
-		s.offerIpPicker = false;
 	});
-	if (state["last_ip"] != ipStr)
-	{
-		state["last_ip"] = ipStr;
-		saveState(state);
-	}
 
 	for (;;)
 	{
@@ -606,7 +628,19 @@ static void* run(void*)
 		Auth a = c.open(pc, port) ? authenticate(c, state) : Auth::Failed;
 		c.sendLine("BYE");
 		if (a == Auth::Ok)
+		{
+			// Only a PC that proved the shared secret becomes the main IP (§2), never a mere discovery reply.
+			StateMap before = state;
+			rememberIp(state, ipStr);
+			if (state != before)
+				saveState(state);
+			publish([&](AppSnapshot& s) {
+				s.pcConnected = true;
+				s.mainIp = state["main_ip"];
+				s.recentIpList = state["recent_ips"];
+			});
 			break;
+		}
 		if (a == Auth::Failed)
 		{
 			say(Phase::BadPc, Tr("If you re-installed SyncSaveManager on the PC, delete pc_secret from state.txt on the SD card and pair again."));

@@ -43,7 +43,7 @@ Once a Wii has synced at least once, opening the app should feel like opening a 
 
 - `main_ip`: set (or replaced) only after **TCP connect + AUTH OK** with that IP. A discovery reply alone doesn't count. This replaces `last_ip`, and an existing `last_ip` is migrated to `main_ip` on first load.
 - `recent_ips`: comma-separated, newest first, at most 3, no duplicates. Every IP that reaches AUTH OK is pushed to the front.
-- **On start with `main_ip`:** probe TCP 48201 on it directly (as the manual-IP path does now) **before** any broadcast. If it doesn't answer, fall back to broadcast + `main_ip` HELLO every 2 s. The status line keeps saying "Connecting to PC at IP: …" until the fallback finds a different PC.
+- **On start with `main_ip`:** every second, a HELLO to `main_ip` plus the broadcasts. Once per 12 s try, also a TCP probe of `main_ip`:48201 (as the manual-IP path does), so a firewall that drops UDP doesn't hide the PC. The probe comes after the first 1 s round, not before it: a TCP connect to a dead IP can block for many seconds. The status line keeps saying "Connecting to PC at IP: …" until a PC answers.
 - An IP chosen in the picker is tried like today. It becomes `main_ip` only if AUTH succeeds.
 
 ### 3. IP picker becomes an option

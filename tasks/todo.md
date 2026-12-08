@@ -35,7 +35,7 @@ Verification for every task (in `syncsavemanager-wii/`):
   - `countdownText(roundsElapsed)`: seconds left (12 → 0) and the retry number.
   - Host tests for each, including an empty, a full and a duplicate list.
   - *Files: `source/net/ip_memory.cpp`/`.h`, `tests/test_ip_memory.cpp`, `Makefile.host`, `Makefile.wii` (if sources are listed). S*
-- [ ] **T4: Worker connection flow.**
+- [x] **T4: Worker connection flow.** (The first-time screen's "Change PC IP" button from T7 landed here, replacing the auto button.)
   - `migrate` on load.
   - With `main_ip`: a TCP probe on 48201 first, then broadcast + HELLO rounds.
   - Publish `searchIp`, `secondsLeft` and `retry` each 1 s step.
