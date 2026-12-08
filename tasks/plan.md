@@ -45,7 +45,7 @@ See `tasks/todo.md` for acceptance criteria per task.
 ### Checkpoint A: host tests, Wii build, the real app in Dolphin connects and stores `main_ip`
 
 ### Phase 2: offline home
-- [ ] T5: Worker publishes the offline list (Unchecked) before connecting, when `base.*` exists
+- [x] T5: Worker publishes the offline list (Unchecked) before connecting, when `base.*` exists
 - [ ] T6: Main screen status line (connecting / countdown / retry / not found / connected); actions disabled while offline
 - [ ] T7: "Change PC IP" in Settings, on the first-time search screen, and on the status line
 

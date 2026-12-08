@@ -565,22 +565,44 @@ static u32 findPc(StateMap& state, int& port, std::string& host)
 	return 0;
 }
 
+// The game list before the PC answers (SPEC-offline-home-sounds-ip-memory §1): every row Unchecked, with its
+// cached title, then its local hash. Only for a Wii that has synced before; nothing here decides a sync.
+static void publishOfflineList(const StateMap& state)
+{
+	std::vector<std::string> games = nandGames();
+	std::vector<GameRow> rows;
+	for (const std::string& id : games)
+	{
+		auto t = state.find("title." + id);
+		rows.push_back(gameRow(id, "unverified", "none", "", t == state.end() ? "" : t->second, {}));
+	}
+	publish([&](AppSnapshot& s) {
+		s.phase = Phase::Ready;
+		s.games = rows;
+	});
+	for (GameRow& g : rows)
+	{
+		std::vector<LocalFile> files;
+		std::string hash, banner;
+		if (!scanNandSave(g.id, files, hash, &banner).empty())
+			continue;
+		g = gameRow(g.id, "unverified", "none", hash, g.title.empty() ? banner : g.title, files);
+	}
+	publish([&](AppSnapshot& s) { s.games = rows; });
+}
+
+static bool syncedBefore(const StateMap& state)
+{
+	for (auto it = state.lower_bound("base."); it != state.end() && it->first.compare(0, 5, "base.") == 0; ++it)
+		if (!it->second.empty())
+			return true;
+	return false;
+}
+
 static void* run(void*)
 {
 	say(Phase::Starting, "");
-	LOG("worker: bringing the network up");
-	if (!WiiNetwork::ensureUp(stopping))
-	{
-		LOG("worker: no network");
-		say(Phase::NoNetwork, Tr("Check the Wii's connection settings, then restart the app."));
-		return nullptr;
-	}
-	char ipStr[16];
-	struct in_addr self = {net_gethostip()};
-	inet_ntoa_r(self, ipStr, sizeof(ipStr));
-	publish([&](AppSnapshot& s) { s.wiiIp = ipStr; });
-	LOG("worker: network up, ip %s", ipStr);
-
+	// SD before the network, so a Wii that has synced before shows its games even with no network.
 	while (platform->getFileSystem()->mountStorageDevice(DEVICE_SD) != MountResult::Success)
 	{
 		say(Phase::NoSd, Tr("The SD card holds your backups and the sync state."));
@@ -598,6 +620,26 @@ static void* run(void*)
 		s.mainIp = state["main_ip"];
 		s.recentIpList = state["recent_ips"];
 	});
+	if (syncedBefore(state))
+	{
+		publishOfflineList(state);
+		LOG("worker: offline list shown");
+		say(Phase::Starting, "");
+	}
+
+	LOG("worker: bringing the network up");
+	if (!WiiNetwork::ensureUp(stopping))
+	{
+		LOG("worker: no network");
+		say(Phase::NoNetwork, Tr("Check the Wii's connection settings, then restart the app."));
+		return nullptr;
+	}
+	char ipStr[16];
+	struct in_addr self = {net_gethostip()};
+	inet_ntoa_r(self, ipStr, sizeof(ipStr));
+	publish([&](AppSnapshot& s) { s.wiiIp = ipStr; });
+	LOG("worker: network up, ip %s", ipStr);
+
 	if (state["console_id"].empty())
 	{
 		u8 mac[6] = {0};

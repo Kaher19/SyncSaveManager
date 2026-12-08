@@ -48,7 +48,7 @@ Verification for every task (in `syncsavemanager-wii/`):
 
 ## Phase 2: offline home
 
-- [ ] **T5: Offline list from the worker.**
+- [x] **T5: Offline list from the worker.** (SD is now mounted before the network, so the list shows even with no network.)
   - When `state.txt` has any `base.*`: after the SD mount, scan the NAND, then publish `Phase::Ready` with `pcConnected = false`. Every row is `unverified`, with its cached title and local hash.
   - Then `findPc` runs. After AUTH, the first CHECK updates the rows in place.
   - Unpaired / BadPc / Pairing still take over the full screen.
