@@ -33,7 +33,7 @@ T10 release 1.2.0 (last)
 See `tasks/todo.md` for acceptance criteria per task.
 
 ### Phase 0: sound (blocking gate)
-- [ ] T1: Click sound generator; WAVs for review; iterate until the user approves
+- [x] T1: Click sound generator; WAVs for review; iterate until the user approves (approved, round 6)
 
 ### ⛔ Gate: the user approves the sound. No other task starts before this.
 

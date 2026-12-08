@@ -8,8 +8,8 @@ Verification for every task (in `syncsavemanager-wii/`):
 
 ## Phase 0: sound (blocking gate)
 
-- [ ] **T1: Click sound, approved by the user.**
-  - `scripts/gen-click.py` (stdlib only) synthesizes a soft, low "thock": under 40 ms, attack under 2 ms, energy mostly 300–1500 Hz, 16-bit mono 48 kHz.
+- [x] **T1: Click sound, approved by the user.** Approved 2026-12-08 after 6 rounds: round 2 tone + one darker echo at 28 ms, peak 0.7.
+  - `scripts/gen-click.py` (stdlib only) synthesizes a soft, low "thock": 38 ms plus one darker echo 28 ms behind (66 ms in all), attack under 2 ms, energy mostly 150–1500 Hz, 16-bit mono 48 kHz.
   - Writes:
     - `click.wav`: one press.
     - `click-hold.wav`: about 1.5 s of held ▲/▼ (a first press, a pause of about 1/3 s, then about 15 clicks/s with ±3% pitch and ±10% volume).
