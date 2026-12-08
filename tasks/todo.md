@@ -64,7 +64,7 @@ Verification for every task (in `syncsavemanager-wii/`):
   - Sync all / Refresh / Resolve are dimmed and unclickable while offline, with a hint saying why.
   - es.lang entries for the new strings.
   - *Files: `source/ui/main_screen.cpp`/`.h`, `source/ui/header.cpp`, `data/es.lang`. M*
-- [ ] **T7: Change PC IP buttons.**
+- [x] **T7: Change PC IP buttons.**
   - On the first-time "Looking for your PC..." screen: a normal button, not pre-focused.
   - In Settings.
   - On the main status line when "PC not found".

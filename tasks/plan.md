@@ -47,7 +47,7 @@ See `tasks/todo.md` for acceptance criteria per task.
 ### Phase 2: offline home
 - [x] T5: Worker publishes the offline list (Unchecked) before connecting, when `base.*` exists
 - [x] T6: Main screen status line (connecting / countdown / retry / not found / connected); actions disabled while offline
-- [ ] T7: "Change PC IP" in Settings, on the first-time search screen, and on the status line
+- [x] T7: "Change PC IP" in Settings, on the first-time search screen, and on the status line
 
 ### Checkpoint B: mock `.dol` in Dolphin shows the offline home and the countdown; pointer-only and D-pad-only both work
 
