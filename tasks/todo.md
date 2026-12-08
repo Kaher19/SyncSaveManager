@@ -21,7 +21,7 @@ Verification for every task (in `syncsavemanager-wii/`):
 
 ## Phase 1: click in the app, IP memory
 
-- [ ] **T2: Click in the app.**
+- [x] **T2: Click in the app.**
   - `gen-click.py` also writes `syncsavemanager-wii/data/click.pcm`, big-endian as GuiSound expects; check it against libgui's PCM loader.
   - `playClick(float pitch = 1, float vol = 1)` in `ui.cpp`.
   - The `Screen` button helper plays it once when a button is clicked (pointer or D-pad + A). No sound on hover or focus.

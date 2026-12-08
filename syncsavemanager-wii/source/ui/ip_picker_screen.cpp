@@ -67,7 +67,10 @@ void IpPickerScreen::tick(const AppSnapshot&)
 			{
 				onArrow = true;
 				if (++held > 20 && held % 4 == 0) // after ~1/3 s, 15 steps per second
+				{
 					step(i, d);
+					playRepeatClick();
+				}
 			}
 		}
 	}

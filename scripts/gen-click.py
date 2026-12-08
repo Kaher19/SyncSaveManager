@@ -2,7 +2,9 @@
 """Synthesizes the Wii app's button click: a soft, low "thock" like a lubed mechanical key.
 
 Original sound, made from sines and filtered noise (no samples, no libgui or Nintendo sounds).
-Usage: gen-click.py <out_dir>   writes click.wav (one press) and click-hold.wav (a held arrow).
+Usage: gen-click.py <out_dir>          writes click.wav (one press) and click-hold.wav (a held arrow).
+       gen-click.py --pcm <data_dir>    writes the Wii's click.pcm plus click_lo.pcm / click_hi.pcm
+                                        (pitch -3% / +3%, for held repeats).
 Stdlib only. The asserts at the end check the spec's limits.
 """
 import math
@@ -100,6 +102,13 @@ def write_wav(path, samples):
         w.writeframes(b"".join(struct.pack("<h", round(max(-1, min(1, x)) * 32767)) for x in samples))
 
 
+def write_pcm(path, samples):
+    """What libgui's OGC driver plays: 16-bit big-endian stereo at 48 kHz, padded to 32 bytes for ASND."""
+    data = b"".join(struct.pack(">hh", v, v) for v in (round(max(-1, min(1, x)) * 32767) for x in samples))
+    with open(path, "wb") as f:
+        f.write(data + b"\0" * (-len(data) % 32))
+
+
 def band_energy(samples, lo, hi):
     """Share of energy between lo and hi Hz (naive DFT; the click is short)."""
     n = len(samples)
@@ -115,6 +124,10 @@ def band_energy(samples, lo, hi):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--pcm"]:
+        for name, pitch in (("click", 1.0), ("click_lo", 0.97), ("click_hi", 1.03)):
+            write_pcm(f"{sys.argv[2]}/{name}.pcm", click(pitch))
+        sys.exit(0)
     out = sys.argv[1] if len(sys.argv) > 1 else "."
     c = click()
     write_wav(f"{out}/click.wav", c)

@@ -38,7 +38,7 @@ See `tasks/todo.md` for acceptance criteria per task.
 ### ⛔ Gate: the user approves the sound. No other task starts before this.
 
 ### Phase 1: click in the app, IP memory
-- [ ] T2: `click.pcm` in the build; click on every press; hold-repeat clicks in the IP picker
+- [x] T2: `click.pcm` in the build; click on every press; hold-repeat clicks in the IP picker
 - [ ] T3: `ip_memory` module + host tests
 - [ ] T4: Worker: `main_ip` after AUTH OK, TCP probe first, countdown/retry in the snapshot, no auto picker
 
