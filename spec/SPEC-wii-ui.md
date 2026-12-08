@@ -41,7 +41,7 @@ Pure logic only: snapshot-to-row formatting (state → icon/token/label) and the
 - The UI never freezes during network, hashing or NAND work.
 
 ## Open Questions
-- (§19.8) Sounds: settled in 1.2.0, our own synthesized click (`scripts/gen-click.py`).
+- (§19.8) Sounds: settled. Since 1.2.1 the click is a real key hit from the owner's recording (`scripts/gen-click.py`, `assets/sounds/`).
 - Cover art (GameTDB via the PC, §16.8) is deferred; rows show the ID4 and, later, names from the PC.
 - (§19.8) Wii U GamePad support via libwiidrc: not planned.
 - HBC lockup: `assets/brand/homebrew-icon.svg` is a candidate vector rebuilt from the 4× PNG and needs designer review (design-system open question 1).
@@ -50,5 +50,5 @@ Pure logic only: snapshot-to-row formatting (state → icon/token/label) and the
 - **Home first:** a Wii with any `base.*` in `state.txt` opens on the game list (all rows Unchecked) before the network is up. A status line in the header's PC slot shows "Connecting to PC at IP: x · retry n · N s" (12 s per try), "PC not found" with Change PC IP after the first try, and "PC: name (ip)" once AUTH passes. Sync all / Refresh / Resolve are dimmed until then. The first check after connecting updates the rows in place.
 - **Remembered IPs:** `main_ip` and `recent_ips` (≤3) in `state.txt`, written only after AUTH OK (`source/net/ip_memory.cpp`, host-tested). The main IP gets a HELLO every second and a TCP probe once per try.
 - **IP picker:** opened only from "Change PC IP" (search screen, home status line, settings). Under the selector, up to 2 recent IPs other than the selected one; one click connects.
-- **Sound:** every button press plays the approved keyboard click; held ▲/▼ (picker and list scroll) repeat with a varied click.
+- **Sound:** every button press plays the keyboard click (since 1.2.1 a real key hit from the owner's recording); held ▲/▼ (picker and list scroll) repeat, mixing in two other hits.
 - **State labels:** short names; up to date / upload / download are icon-only in the list.

@@ -3,8 +3,8 @@
 #include <ogc/conf.h>
 #include <stdlib.h>
 
-#include "click_hi_pcm.h"
-#include "click_lo_pcm.h"
+#include "click2_pcm.h"
+#include "click3_pcm.h"
 #include "click_pcm.h"
 #include "es_mo.h"
 #include "drivers/InputController.h"
@@ -28,7 +28,7 @@ static GuiImageData* connectGlyph;
 static GuiImageData* pointerData[4];
 static GuiWindow* pointerLayer;
 static GuiImage* pointers[4];
-static GuiSound* clicks[3]; // the approved click, and -3% / +3% pitch for held repeats (scripts/gen-click.py)
+static GuiSound* clicks[3]; // the press click, and two other key hits held repeats mix in (scripts/gen-click.py)
 
 void uiInit()
 {
@@ -52,8 +52,8 @@ void uiInit()
 	}
 	platform->getAudio()->start();
 	clicks[0] = new GuiSound(click_pcm, click_pcm_size, SOUND::PCM);
-	clicks[1] = new GuiSound(click_lo_pcm, click_lo_pcm_size, SOUND::PCM);
-	clicks[2] = new GuiSound(click_hi_pcm, click_hi_pcm_size, SOUND::PCM);
+	clicks[1] = new GuiSound(click2_pcm, click2_pcm_size, SOUND::PCM);
+	clicks[2] = new GuiSound(click3_pcm, click3_pcm_size, SOUND::PCM);
 	GuiSound::setDefaultSounds(nullptr, clicks[0]); // every GuiButton clicks on press; none on hover
 	if (CONF_GetLanguage() == CONF_LANG_SPANISH)
 		textTranslator->loadLanguage(es_mo, es_mo_size);
@@ -67,7 +67,7 @@ GuiImageData* connectImage() { return connectGlyph; }
 
 void playRepeatClick()
 {
-	// Like typing: each repeat a little higher or lower and 0-10% quieter (+10% would clip at 100).
+	// Like typing: each repeat a random one of the three key hits, 0-10% quieter (+10% would clip at 100).
 	GuiSound* c = clicks[rand() % 3];
 	c->setVolume(90 + rand() % 11);
 	c->play();
